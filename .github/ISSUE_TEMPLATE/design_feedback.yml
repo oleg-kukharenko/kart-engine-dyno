@@ -1,0 +1,24 @@
+name: Design feedback
+description: Comments on the mechanics, electronics, safety or measurement approach.
+labels: [design]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Mechanics / drawings / BOM
+        - Torque measurement / calibration
+        - Electronics
+        - Safety (e-stop, watchdog, trips)
+        - Measurement method / scoring
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What looks wrong or could be better, and why
+      description: References to documents, drawings (part number) or code lines help.
+    validations:
+      required: true

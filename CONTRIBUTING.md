@@ -1,7 +1,8 @@
 # Contributing
 
 Thanks for your interest. Bug reports, questions, design reviews and pull requests
-are welcome.
+are welcome. Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Where to talk
 

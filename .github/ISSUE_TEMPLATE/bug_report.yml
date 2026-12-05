@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in the software, firmware or docs does not work as described.
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - Firmware (Pico W)
+        - HIL emulator (Arduino Nano)
+        - Host runtime (hostd, Go)
+        - Cockpit / API
+        - Deployment (Docker Compose)
+        - Documentation / drawings
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Where did it happen
+      options:
+        - Built-in simulator (ROTAX_SIL=1)
+        - HIL bench (Pico W + Nano)
+        - Real stand
+        - Not applicable
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      placeholder: e.g. 61984eb
+  - type: textarea
+    id: what
+    attributes:
+      label: What you did, what you expected, what happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or telemetry
+      description: Remove any passwords, tokens or addresses before pasting.
+      render: text
