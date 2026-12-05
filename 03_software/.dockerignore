@@ -1,0 +1,4 @@
+# hostd image context is 03_software; only services/ (build) and dashboard/ (baked) are needed.
+*
+!services
+!dashboard

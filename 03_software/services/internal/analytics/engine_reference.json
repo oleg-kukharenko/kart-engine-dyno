@@ -1,0 +1,141 @@
+{
+  "meta": {
+    "version": "engine-ref-2026-07-06.1",
+    "purpose": "Factory (reference) engine characteristics by class. Single source for the emulator (realistic model) and for the dyno (comparing measured curves against the class target).",
+    "units": { "power": "kW (+hp for reference)", "torque": "Nm", "rpm": "rpm" },
+    "reference_side": "crankshaft",
+    "important": [
+      "All figures are at the CRANKSHAFT (manufacturer measurement/homologation). The dyno measures the axle: before comparing, convert axle->crankshaft with a fixed efficiency eta=0.95 (relative comparison is the core; see Losses_and_reduction_rationale).",
+      "Correct real runs to standard atmospheric conditions (e.g. SAE J1349) before comparing with the reference.",
+      "Power/rpm come from sources (confidence high). Torque for KZ/OK is marked as an estimate (verify) since manufacturers publish it less often; refine from the datasheet/measurement.",
+      "Class reference = 'how far from the class ideal' (potential/tuning). Wear of a specific engine is compared against ITS OWN baseline (engine_baseline), not against this reference."
+    ],
+    "sources": [
+      "BRP-Rotax datasheets 2021 (ISO 15550 / ISO 4106)",
+      "CIK-FIA technical categories",
+      "Wikipedia: KZ2, OK-Junior, Original Kart"
+    ]
+  },
+  "engines": [
+    {
+      "id": "rotax_125_senior_max_evo",
+      "name": "Rotax 125 Senior MAX EVO",
+      "displacement_cc": 125,
+      "power_kw": 22.0, "power_hp": 30, "power_rpm": 11500,
+      "torque_nm": 21.0, "torque_rpm": 9000, "torque_confidence": "high",
+      "rpm_limit": 14000, "peak_power_band_rpm": [10500, 12500], "idle_rpm": 2000,
+      "gearbox": "none (TaG, centrifugal clutch, single gear)",
+      "features": "2-stroke, water-cooled, reed-valve intake, electronic exhaust valve",
+      "confidence": "high", "source": "Rotax datasheet 2021 (ISO 15550/4106)",
+      "emulator": { "tmax_nm": 21.0, "curve_anchors": [[6000,17.0],[9000,21.0],[11500,18.3],[14000,13.0]] }
+    },
+    {
+      "id": "rotax_125_junior_max_evo",
+      "name": "Rotax 125 Junior MAX EVO",
+      "displacement_cc": 125,
+      "power_kw": 17.0, "power_hp": 23, "power_rpm": 8500,
+      "torque_nm": 19.0, "torque_rpm": 8500, "torque_confidence": "high",
+      "rpm_limit": 14000, "peak_power_band_rpm": [8000, 12000], "idle_rpm": 2000,
+      "gearbox": "none (TaG)",
+      "features": "detuned Senior, modified ignition 12000-14000",
+      "confidence": "high", "source": "Rotax datasheet 2021",
+      "emulator": { "tmax_nm": 19.0, "curve_anchors": [[6000,16.0],[8500,19.0],[11000,14.7],[13000,11.0]] }
+    },
+    {
+      "id": "rotax_125_micro_max_evo",
+      "name": "Rotax 125 Micro MAX EVO",
+      "displacement_cc": 125,
+      "power_kw": 7.0, "power_hp": 9.5, "power_rpm": 7000,
+      "torque_nm": 10.9, "torque_rpm": 6000, "torque_confidence": "high",
+      "rpm_limit": 12000, "peak_power_band_rpm": [6000, 8000], "idle_rpm": 2000,
+      "gearbox": "none (TaG)",
+      "features": "cylinder without exhaust valve, restricted exhaust (cadet class)",
+      "confidence": "high", "source": "Rotax datasheet 2021",
+      "emulator": { "tmax_nm": 10.9, "curve_anchors": [[4500,9.5],[6000,10.9],[7000,9.5],[9000,6.5]] }
+    },
+    {
+      "id": "rotax_125_mini_max_evo",
+      "name": "Rotax 125 Mini MAX EVO",
+      "displacement_cc": 125,
+      "power_kw": null, "power_hp": null, "power_rpm": null,
+      "torque_nm": null, "torque_rpm": null, "torque_confidence": "verify",
+      "rpm_limit": null, "peak_power_band_rpm": null, "idle_rpm": 2000,
+      "gearbox": "none (TaG)",
+      "features": "between Micro and Junior; exact figures not collected — verify against the datasheet",
+      "confidence": "verify", "source": "Rotax datasheet (to verify)",
+      "emulator": null
+    },
+    {
+      "id": "rotax_125_dd2_max_evo",
+      "name": "Rotax 125 MAX DD2 EVO",
+      "displacement_cc": 125,
+      "power_kw": 22.0, "power_hp": 30, "power_rpm": 11500,
+      "torque_nm": 21.0, "torque_rpm": 9000, "torque_confidence": "medium",
+      "rpm_limit": 13500, "peak_power_band_rpm": [10500, 12500], "idle_rpm": 2000,
+      "gearbox": "2-speed (shift paddle on the steering wheel), no chain drive",
+      "features": "like Senior but with a 2-speed gearbox; exact DD2 figures to be verified",
+      "confidence": "medium", "source": "derived from Senior + Rotax",
+      "emulator": { "tmax_nm": 21.0, "curve_anchors": [[6000,17.0],[9000,21.0],[11500,18.3]] }
+    },
+    {
+      "id": "kz2",
+      "name": "KZ2 (gearbox, CIK-FIA)",
+      "displacement_cc": 125,
+      "power_kw": 39.0, "power_hp": 52, "power_rpm": 12000,
+      "torque_nm": 30.0, "torque_rpm": 9500, "torque_confidence": "estimate",
+      "rpm_limit": 14000, "peak_power_band_rpm": [11000, 12500], "idle_rpm": 2500,
+      "gearbox": "6-speed sequential, manual",
+      "features": "most powerful class; carburettor up to 30 mm; torque is an ESTIMATE, verify by measurement/datasheet",
+      "confidence": "high(power)/estimate(torque)", "source": "Wikipedia KZ2 / CIK-FIA",
+      "emulator": { "tmax_nm": 30.0, "curve_anchors": [[7000,26.0],[9500,30.0],[12000,25.8]] }
+    },
+    {
+      "id": "kz1",
+      "name": "KZ / KZ1 (gearbox, CIK-FIA)",
+      "displacement_cc": 125,
+      "power_kw": 40.0, "power_hp": 54, "power_rpm": 12000,
+      "torque_nm": 31.0, "torque_rpm": 9500, "torque_confidence": "estimate",
+      "rpm_limit": 14000, "peak_power_band_rpm": [11000, 12500], "idle_rpm": 2500,
+      "gearbox": "6-speed sequential",
+      "features": "technical regulations close to KZ2, slightly higher potential; torque is an ESTIMATE",
+      "confidence": "medium(power)/estimate(torque)", "source": "CIK-FIA / industry data",
+      "emulator": { "tmax_nm": 31.0, "curve_anchors": [[7000,27.0],[9500,31.0],[12000,26.7]] }
+    },
+    {
+      "id": "ok",
+      "name": "OK (direct drive, CIK-FIA)",
+      "displacement_cc": 125,
+      "power_kw": 22.0, "power_hp": 30, "power_rpm": 14000,
+      "torque_nm": 19.0, "torque_rpm": 11500, "torque_confidence": "estimate",
+      "rpm_limit": 16000, "peak_power_band_rpm": [13500, 14500], "idle_rpm": 2500,
+      "gearbox": "none (direct drive, push-start)",
+      "features": "exhaust valve, 24 mm carburettor; torque is an ESTIMATE",
+      "confidence": "medium(power)/estimate(torque)", "source": "CIK-FIA / Original Kart",
+      "emulator": { "tmax_nm": 19.0, "curve_anchors": [[9000,16.0],[11500,19.0],[14000,15.0]] }
+    },
+    {
+      "id": "ok_junior",
+      "name": "OK-Junior (direct drive, CIK-FIA)",
+      "displacement_cc": 125,
+      "power_kw": 19.5, "power_hp": 26.5, "power_rpm": 13000,
+      "torque_nm": 17.0, "torque_rpm": 11000, "torque_confidence": "estimate",
+      "rpm_limit": 14000, "peak_power_band_rpm": [12500, 13500], "idle_rpm": 2500,
+      "gearbox": "none (direct drive)",
+      "features": "26-27 hp; limit 14000; torque is an ESTIMATE",
+      "confidence": "high(power)/estimate(torque)", "source": "Wikipedia OK-Junior",
+      "emulator": { "tmax_nm": 17.0, "curve_anchors": [[9000,14.5],[11000,17.0],[13000,14.3]] }
+    },
+    {
+      "id": "ok_n",
+      "name": "OK-N (national, CIK-FIA)",
+      "displacement_cc": 125,
+      "power_kw": 26.0, "power_hp": 35, "power_rpm": 14000,
+      "torque_nm": 18.0, "torque_rpm": 11500, "torque_confidence": "estimate",
+      "rpm_limit": 15000, "peak_power_band_rpm": [13500, 14500], "idle_rpm": 2500,
+      "gearbox": "none (direct drive)",
+      "features": "derived from OK, no exhaust valve, limit 15000; torque is an ESTIMATE",
+      "confidence": "medium(power)/estimate(torque)", "source": "KartSportNews / TKART",
+      "emulator": { "tmax_nm": 18.0, "curve_anchors": [[9000,15.0],[11500,18.0],[14000,17.7]] }
+    }
+  ]
+}

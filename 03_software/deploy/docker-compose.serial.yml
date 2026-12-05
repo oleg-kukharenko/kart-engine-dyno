@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Optional overlay for a hostd physically wired to the DAQ over USB serial.
+# Deploy with:
+#   docker compose -f docker-compose.yml -f docker-compose.serial.yml up -d
+# It enables hostd serial mode, maps the device into the container, and grants
+# dialout group access. The dashboard then drives the real stand and reads its
+# telemetry directly (no host-side bridge, no SIL).
+services:
+  hostd:
+    environment:
+      ROTAX_SERIAL_PORT: ${ROTAX_SERIAL_PORT:-/dev/ttyACM0}
+    devices:
+      - "${ROTAX_SERIAL_DEVICE:-/dev/ttyACM0}:/dev/ttyACM0"
+    group_add:
+      - "${DIALOUT_GID:-20}"

@@ -1,0 +1,58 @@
+{
+  "version": "rules-2026-06-28.1",
+  "rules": [
+    {
+      "code": "no_samples",
+      "severity": "warning",
+      "rank": 10,
+      "when": [{"feature": "sample_count", "op": "eq", "value": 0}],
+      "title": "No telemetry samples",
+      "explanation": "The run has metadata but no samples, so power and torque analysis cannot be calculated."
+    },
+    {
+      "code": "temperature_high",
+      "severity": "critical",
+      "rank": 20,
+      "when": [{"feature": "max_temp_c", "op": "gte", "value": 90}],
+      "title": "Retarder temperature is high",
+      "explanation": "Maximum temperature reached {max_temp_c:.1f} C; reduce load or improve cooling before another pull."
+    },
+    {
+      "code": "temperature_watch",
+      "severity": "warning",
+      "rank": 30,
+      "when": [
+        {"feature": "max_temp_c", "op": "gte", "value": 70},
+        {"feature": "max_temp_c", "op": "lt", "value": 90}
+      ],
+      "title": "Watch retarder temperature",
+      "explanation": "Maximum temperature reached {max_temp_c:.1f} C; allow cooldown between runs."
+    },
+    {
+      "code": "power_peak",
+      "severity": "info",
+      "rank": 40,
+      "when": [
+        {"feature": "max_power_w", "op": "gt", "value": 0},
+        {"feature": "rpm_at_max_power", "op": "gt", "value": 0}
+      ],
+      "title": "Power peak detected",
+      "explanation": "Peak power is {max_power_w:.0f} W at {rpm_at_max_power:.0f} rpm; use this rpm band for baseline comparison."
+    },
+    {
+      "code": "torque_peak",
+      "severity": "info",
+      "rank": 50,
+      "when": [{"feature": "max_torque_nm", "op": "gt", "value": 0}],
+      "title": "Torque peak detected",
+      "explanation": "Peak torque is {max_torque_nm:.1f} Nm at {rpm_at_max_torque:.0f} rpm; compare this value after jetting or gearing changes."
+    }
+  ],
+  "fallback": {
+    "code": "run_ok",
+    "severity": "info",
+    "rank": 100,
+    "title": "Run looks usable",
+    "explanation": "No threshold warning was triggered; use the curve for comparison against future runs."
+  }
+}

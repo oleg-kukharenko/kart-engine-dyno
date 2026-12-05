@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0
+; max31855.pio — non-blocking MAX31855 read (thermocouple) by a PIO state machine.
+;
+; Replaces the blocking bit-bang (~6.4 ms/read in the control-loop hot path). PIO reads
+; the 32-bit frame autonomously and pushes the word into the RX FIFO; the CPU picks up the
+; fresh word without waiting. Parsing (fault bit, temperature) stays in temp_read(): the input
+; is the same raw 32-bit format the bit-bang produced, so the fault-latch logic is unchanged.
+;
+; Protocol (same as the working bit-bang and the Nano emulator): CS low -> bit D31 (MSB) appears;
+; MISO is sampled while SCK is HIGH; SCK falling edge -> next bit. MSB-first, 32 bits.
+; Clock ~100 us/phase, as in the bit-bang: slow so the Nano can output each bit via
+; PCINT under ISR latency (real MAX31855 hardware handles much faster clocks).
+;
+; Pins: SCK is side-set; CS is set-pins; MISO is in-pins. Bit order: shift LEFT
+; (the first sampled D31 ends up in bit 31 -> matches the MAX31855 layout).
+
+.program max31855
+.side_set 1                     ; SCK
+.wrap_target
+    set pins, 0    side 0 [15]   ; CS low, SCK low; pause: Nano latches CS, presents D31
+    set x, 31      side 0        ; 32 bits
+bitloop:
+    nop            side 1 [15]   ; SCK high, hold (bit stable); [15] is the max with 1-bit side-set
+    in pins, 1     side 1        ; sample MISO (MSB-first)
+    jmp x-- bitloop side 0 [15]  ; SCK low (falling edge -> Nano next bit), hold
+    set pins, 1    side 0 [15]   ; CS high (idle), pause
+    push noblock   side 0        ; 32-bit word -> RX FIFO
+.wrap
+
+% c-sdk {
+#include "hardware/gpio.h"
+#include "hardware/clocks.h"
+static inline void max31855_program_init(PIO pio, uint sm, uint offset,
+                                         uint sck, uint cs, uint miso) {
+    pio_sm_config c = max31855_program_get_default_config(offset);
+    sm_config_set_sideset_pins(&c, sck);     // SCK via side-set
+    sm_config_set_set_pins(&c, cs, 1);       // CS via set pins
+    sm_config_set_in_pins(&c, miso);         // MISO as in
+    sm_config_set_in_shift(&c, false, false, 32); // shift LEFT, autopush off
+    // ~100 us/phase, like the working bit-bang (SENSOR_BIT_DELAY_US): clkdiv 735 ->
+    // ~5.9 us/cycle at sysclk 125 MHz, phase ~17 cycles. A slower frame "hangs" longer
+    // under the Nano's cli() windows in HIL -> more corrupted bits, so we keep 100 us.
+    // Real MAX31855 handles this rate with margin; temperature is slow anyway.
+    sm_config_set_clkdiv(&c, 735.0f);
+    pio_gpio_init(pio, sck);
+    pio_gpio_init(pio, cs);
+    pio_gpio_init(pio, miso);
+    pio_sm_set_consecutive_pindirs(pio, sm, sck, 1, true);   // SCK output
+    pio_sm_set_consecutive_pindirs(pio, sm, cs, 1, true);    // CS output
+    pio_sm_set_consecutive_pindirs(pio, sm, miso, 1, false); // MISO input
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

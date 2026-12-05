@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "intelligence"
+version = "0.1.0"
+requires-python = ">=3.12"
+# Offline reference physics only (plant_model / transmission / health) — stdlib.
+# The heavy analytics/LLM stack (polars, pandas, sklearn, lightgbm, psycopg,
+# anthropic) went out with the retired Python analytics dup (ADR-0013); re-add
+# them when/if the LLM debrief is rebuilt as a hostd-API client.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["black>=26", "pytest>=8", "ruff>=0.14"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+# The engine reference JSON is a single canonical file at
+# 03_software/intelligence/reference/engine_reference.json (resolved by
+# plant_model at runtime), not bundled as package data.
+
+[tool.ruff]
+line-length = 100
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

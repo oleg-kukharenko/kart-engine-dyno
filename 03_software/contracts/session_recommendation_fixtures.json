@@ -1,0 +1,104 @@
+{
+  "_comment": "Shared parity fixtures for cross-run session repeatability + ambient-condition rules. Go (services/internal/analytics) and Python (intelligence/rules) both evaluate these per-run summaries and optional session condition and must produce the listed expected recommendations, keeping the single shared session rule set in lockstep across languages. Correction factors are SAE J1349 and were generated from the Python implementation.",
+  "rules_version": "session-rules-2026-07-02.1",
+  "fixtures": [
+    {
+      "name": "empty_no_conditions",
+      "run_summaries": [],
+      "expected": [
+        {
+          "code": "insufficient_runs",
+          "severity": "info",
+          "rank": 10,
+          "title": "Not enough runs for repeatability",
+          "explanation": "This session has 0 run(s); record at least 2 comparable runs to assess repeatability."
+        },
+        {
+          "code": "missing_conditions",
+          "severity": "warning",
+          "rank": 15,
+          "title": "Ambient conditions not recorded",
+          "explanation": "Session has no ambient conditions recorded; peak power cannot be atmosphere-corrected (SAE J1349) for cross-session comparison."
+        }
+      ]
+    },
+    {
+      "name": "good_with_conditions",
+      "condition": { "air_temp_C": 25, "humidity_pct": 50, "pressure_hPa": 1013 },
+      "run_summaries": [
+        {"max_power_W": 6500, "max_torque_Nm": 40.0, "rpm_at_max_power": 7200, "max_temp_C": 80},
+        {"max_power_W": 6550, "max_torque_Nm": 40.5, "rpm_at_max_power": 7250, "max_temp_C": 82}
+      ],
+      "expected": [
+        {
+          "code": "good_repeatability",
+          "severity": "info",
+          "rank": 40,
+          "title": "Good power repeatability",
+          "explanation": "Runs are consistent: peak power varies 0.4% across 2 runs."
+        },
+        {
+          "code": "power_correction",
+          "severity": "info",
+          "rank": 45,
+          "title": "Atmospheric power correction",
+          "explanation": "SAE J1349 correction factor is 0.992 for 25 C / 1013 hPa; multiply peak power by it to compare across sessions."
+        }
+      ]
+    },
+    {
+      "name": "poor_hot_conditions",
+      "condition": { "air_temp_C": 35, "humidity_pct": 40, "pressure_hPa": 1000 },
+      "run_summaries": [
+        {"max_power_W": 6000, "max_torque_Nm": 37.0, "rpm_at_max_power": 6900, "max_temp_C": 76},
+        {"max_power_W": 7000, "max_torque_Nm": 43.0, "rpm_at_max_power": 7500, "max_temp_C": 95}
+      ],
+      "expected": [
+        {
+          "code": "poor_repeatability",
+          "severity": "warning",
+          "rank": 20,
+          "title": "Poor power repeatability",
+          "explanation": "Peak power varies 7.7% across 2 runs; check warm-up, jetting and conditions before trusting a baseline."
+        },
+        {
+          "code": "hot_air",
+          "severity": "warning",
+          "rank": 25,
+          "title": "High ambient temperature",
+          "explanation": "Ambient air is 35 C; expect reduced power and larger run-to-run spread."
+        },
+        {
+          "code": "power_correction",
+          "severity": "info",
+          "rank": 45,
+          "title": "Atmospheric power correction",
+          "explanation": "SAE J1349 correction factor is 1.035 for 35 C / 1000 hPa; multiply peak power by it to compare across sessions."
+        }
+      ]
+    },
+    {
+      "name": "moderate_no_conditions",
+      "run_summaries": [
+        {"max_power_W": 6350, "max_torque_Nm": 39.0, "rpm_at_max_power": 7100, "max_temp_C": 78},
+        {"max_power_W": 6650, "max_torque_Nm": 41.0, "rpm_at_max_power": 7300, "max_temp_C": 84}
+      ],
+      "expected": [
+        {
+          "code": "missing_conditions",
+          "severity": "warning",
+          "rank": 15,
+          "title": "Ambient conditions not recorded",
+          "explanation": "Session has no ambient conditions recorded; peak power cannot be atmosphere-corrected (SAE J1349) for cross-session comparison."
+        },
+        {
+          "code": "moderate_repeatability",
+          "severity": "info",
+          "rank": 30,
+          "title": "Moderate power repeatability",
+          "explanation": "Peak power spread is 2.3% across 2 runs; acceptable but keep conditions consistent."
+        }
+      ]
+    }
+  ]
+}

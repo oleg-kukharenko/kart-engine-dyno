@@ -1,0 +1,93 @@
+{
+  "_comment": "Shared parity fixtures for the deterministic recommendation rules. The Go live evaluator (services/internal/analytics) and the Python offline evaluator (intelligence/rules) both run these inputs and must produce the listed expected recommendations. This guarantees the two language implementations of the single shared rule set stay in lockstep.",
+  "rules_version": "rules-2026-06-28.1",
+  "fixtures": [
+    {
+      "name": "empty_run",
+      "samples": [],
+      "expected": [
+        {
+          "code": "no_samples",
+          "severity": "warning",
+          "rank": 10,
+          "title": "No telemetry samples",
+          "explanation": "The run has metadata but no samples, so power and torque analysis cannot be calculated."
+        }
+      ]
+    },
+    {
+      "name": "high_temperature_with_peaks",
+      "samples": [
+        {"rpm": 1200, "torque_Nm": 10.0, "power_W": 1257, "temp_C": 65},
+        {"rpm": 1600, "torque_Nm": 14.0, "power_W": 2346, "temp_C": 91}
+      ],
+      "expected": [
+        {
+          "code": "temperature_high",
+          "severity": "critical",
+          "rank": 20,
+          "title": "Retarder temperature is high",
+          "explanation": "Maximum temperature reached 91.0 C; reduce load or improve cooling before another pull."
+        },
+        {
+          "code": "power_peak",
+          "severity": "info",
+          "rank": 40,
+          "title": "Power peak detected",
+          "explanation": "Peak power is 2346 W at 1600 rpm; use this rpm band for baseline comparison."
+        },
+        {
+          "code": "torque_peak",
+          "severity": "info",
+          "rank": 50,
+          "title": "Torque peak detected",
+          "explanation": "Peak torque is 14.0 Nm at 1600 rpm; compare this value after jetting or gearing changes."
+        }
+      ]
+    },
+    {
+      "name": "watch_temperature",
+      "samples": [
+        {"rpm": 1000, "torque_Nm": 5.0, "power_W": 523, "temp_C": 75}
+      ],
+      "expected": [
+        {
+          "code": "temperature_watch",
+          "severity": "warning",
+          "rank": 30,
+          "title": "Watch retarder temperature",
+          "explanation": "Maximum temperature reached 75.0 C; allow cooldown between runs."
+        },
+        {
+          "code": "power_peak",
+          "severity": "info",
+          "rank": 40,
+          "title": "Power peak detected",
+          "explanation": "Peak power is 523 W at 1000 rpm; use this rpm band for baseline comparison."
+        },
+        {
+          "code": "torque_peak",
+          "severity": "info",
+          "rank": 50,
+          "title": "Torque peak detected",
+          "explanation": "Peak torque is 5.0 Nm at 1000 rpm; compare this value after jetting or gearing changes."
+        }
+      ]
+    },
+    {
+      "name": "no_warning_fallback",
+      "samples": [
+        {"rpm": 800, "torque_Nm": 0.0, "power_W": 0, "temp_C": 30}
+      ],
+      "expected": [
+        {
+          "code": "run_ok",
+          "severity": "info",
+          "rank": 100,
+          "title": "Run looks usable",
+          "explanation": "No threshold warning was triggered; use the curve for comparison against future runs."
+        }
+      ]
+    }
+  ]
+}

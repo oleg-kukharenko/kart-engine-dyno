@@ -1,0 +1,1796 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROTAX · Cockpit</title>
+  <style>
+    :root {
+      --bg: #151714;
+      --band: #1d201c;
+      --panel: #242821;
+      --panel2: #2d3329;
+      --line: #46513e;
+      --line2: #59654f;
+      --text: #eef2e8;
+      --muted: #a9b29f;
+      --amber: #f0b84d;
+      --cyan: #5cc8c1;
+      --green: #69c27d;
+      --red: #e15d4f;
+      --violet: #b69ad8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    button, input, select { font: inherit; }
+    button {
+      min-height: 38px;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--line2);
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button:hover { border-color: var(--text); }
+    button:disabled { cursor: default; opacity: .55; }
+    input, select {
+      width: 100%;
+      min-height: 36px;
+      color: var(--text);
+      background: #171a16;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 0 10px;
+    }
+    input[type=range] { padding: 0; accent-color: var(--amber); }
+    select { appearance: none; }
+    .shell { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+    .topbar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      min-height: 64px;
+      padding: 10px 16px;
+      background: var(--band);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: grid; gap: 2px; }
+    h1 { margin: 0; font-size: 18px; line-height: 1.1; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .statusbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .pill {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+      min-height: 30px;
+      padding: 0 9px;
+      color: var(--muted);
+      background: #171a16;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(225, 93, 79, .45);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(105, 194, 125, .45); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px rgba(240, 184, 77, .45); }
+    .estop {
+      min-width: 104px;
+      background: #6f2621;
+      border-color: var(--red);
+    }
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(340px, .75fr);
+      gap: 14px;
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .left, .right { display: grid; gap: 14px; align-content: start; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h2 {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .readout {
+      min-height: 122px;
+      display: grid;
+      align-content: center;
+      gap: 7px;
+      padding: 12px;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .label { color: var(--muted); font-size: 12px; }
+    .value {
+      font: 700 36px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+    }
+    .unit { color: var(--muted); font-size: 12px; }
+    .rpm .value { color: var(--amber); }
+    .torque .value { color: var(--cyan); }
+    .power .value { color: var(--violet); }
+    .chanCaption { color: var(--muted); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; margin: 2px 2px 6px; }
+    .chanCaption.engineCap { margin-top: 12px; }
+    .chanTag { color: var(--cyan); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; font-size: 10px; text-transform: none; letter-spacing: 0; }
+    #engineReadouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #engineReadouts.noEngine { opacity: .4; }
+    .legendrow { display: flex; gap: 16px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .lg { display: inline-flex; align-items: center; gap: 6px; }
+    .lg::before { content: ''; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+    .lg-live { color: var(--amber); }
+    .lg-ref { color: #7ee0a0; }
+    .lg-base { color: var(--violet); }
+    .pill.health-healthy { color: #7ee0a0; border-color: #2f5a3f; }
+    .pill.health-watch { color: var(--amber); border-color: #6a5a2a; }
+    .pill.health-worn { color: #e08a8a; border-color: #6a2f2f; }
+    .tune-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .tune-row { display: flex; align-items: center; gap: 10px; font-size: 12px; padding: 5px 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; }
+    .tune-row .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+    .tune-row .lbl { flex: 1; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tune-row .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tune-row .best { color: #7ee0a0; font-weight: 700; }
+    .tune-row button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+    .temp .value { color: var(--green); }
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .mini {
+      min-height: 58px;
+      padding: 9px;
+      background: #171a16;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .mini b {
+      display: block;
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 250px;
+      background: #111410;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .controls {
+      display: grid;
+      gap: 12px;
+    }
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .triple-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .field label, .range-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .range-head strong { color: var(--text); }
+    .buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .runbtn { background: #215433; border-color: #39865a; }
+    .stopbtn { background: #6f2621; border-color: var(--red); }
+    .ghostbtn { background: #171a16; }
+    .select-run {
+      width: 18px;
+      min-height: 18px;
+      accent-color: var(--cyan);
+    }
+    .record-grid {
+      display: grid;
+      grid-template-columns: 1fr 92px 92px;
+      gap: 8px;
+      align-items: end;
+    }
+    .run-list, .event-list, .device-list, .attachment-list { display: grid; gap: 7px; }
+    .recommendation-list { display: grid; gap: 7px; }
+    .rowitem {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 42px;
+      padding: 8px 9px;
+      background: #171a16;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      overflow: hidden;
+    }
+    .rowitem strong {
+      display: block;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rowitem a { color: var(--cyan); text-decoration: none; font-weight: 700; }
+    .event-list .rowitem { grid-template-columns: 92px minmax(0, 1fr); }
+    .compare-list .rowitem { grid-template-columns: minmax(0, 1fr) auto; }
+    .recommendation-list .rowitem { grid-template-columns: 96px minmax(0, 1fr); }
+    .event-code {
+      color: var(--amber);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .warnline {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 10px;
+      color: #ffe5c2;
+      background: #4b351b;
+      border: 1px solid #8b6532;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    .warnline.show { display: block; }
+    .log {
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      min-height: 18px;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 1080px) {
+      .content { grid-template-columns: 1fr; }
+      .right { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .topbar { grid-template-columns: 1fr; }
+      .estop { width: 100%; }
+      .readouts, .strip, .right { grid-template-columns: 1fr 1fr; }
+      .record-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .content { padding: 10px; }
+      .readouts, .strip, .control-grid, .triple-grid, .buttons, .right { grid-template-columns: 1fr; }
+      .value { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>ROTAX Cockpit</h1>
+        <div class="sub">hostd · contract <span id="contract">2.1</span></div>
+      </div>
+      <div class="statusbar">
+        <span class="pill"><span id="wsDot" class="dot"></span><span id="wsText">WS offline</span></span>
+        <span class="pill"><span id="hostDot" class="dot warn"></span><span id="hostText">hostd ...</span></span>
+        <span class="pill"><span id="mqttDot" class="dot warn"></span><span id="mqttText">MQTT unknown</span></span>
+        <span class="pill"><span id="daqDot" class="dot warn"></span><span id="daqText">DAQ sil</span></span>
+        <span class="pill"><span id="recDot" class="dot"></span><span id="recText">REC off</span></span>
+      </div>
+      <button id="estop" class="estop" type="button">E-STOP</button>
+    </header>
+
+    <div class="content">
+      <div class="left">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Live</h2>
+            <span class="pill"><span id="freshDot" class="dot"></span><span id="freshText">offline</span></span>
+          </div>
+          <div class="chanCaption">Shaft · axle (measured)</div>
+          <div class="readouts">
+            <div class="readout rpm"><div class="label">RPM</div><div><span id="rpm" class="value">0</span> <span class="unit">rpm</span></div></div>
+            <div class="readout torque"><div class="label">Torque</div><div><span id="torque" class="value">0.0</span> <span class="unit">N·m</span></div></div>
+            <div class="readout power"><div class="label">Power</div><div><span id="power" class="value">0.0</span> <span class="unit">kW</span></div></div>
+            <div class="readout temp"><div class="label">Temp</div><div><span id="temp" class="value">0</span> <span class="unit">°C</span></div></div>
+          </div>
+          <div class="chanCaption engineCap">Engine · crank <span id="engChanTag" class="chanTag">2nd channel</span></div>
+          <div class="readouts" id="engineReadouts">
+            <div class="readout rpm"><div class="label">Eng RPM</div><div><span id="engRpm" class="value">0</span> <span class="unit">rpm</span></div></div>
+            <div class="readout torque"><div class="label">Eng Torque</div><div><span id="engTorque" class="value">0.0</span> <span class="unit">N·m</span></div></div>
+            <div class="readout power"><div class="label">Eng Power</div><div><span id="engPower" class="value">0.0</span> <span class="unit">kW</span></div></div>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">mode</span><b id="liveMode">manual</b></div>
+            <div class="mini"><span class="label">sp</span><b id="liveSP">0</b></div>
+            <div class="mini"><span class="label">brake</span><b id="liveBrake">0%</b></div>
+            <div class="mini"><span class="label">run</span><b id="liveRun">false</b></div>
+            <div class="mini"><span class="label">throttle_act</span><b id="throttleAct">0%</b></div>
+          </div>
+          <div class="warnline" id="faultLine">fault</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Curve</h2>
+            <div class="log" id="log">waiting</div>
+          </div>
+          <canvas id="chart" width="960" height="250"></canvas>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Crank vs targets</h2>
+            <span class="pill" id="crankTag">select engine</span>
+          </div>
+          <div class="control-grid">
+            <div class="field">
+              <label for="crankEngine"><span>engine</span></label>
+              <select id="crankEngine"><option value="">—</option></select>
+            </div>
+            <div class="field">
+              <label for="crankRef"><span>class target</span></label>
+              <select id="crankRef"><option value="">—</option></select>
+            </div>
+            <div class="field" style="align-self:end">
+              <button id="crankAssign" class="ghostbtn" type="button">Assign target</button>
+            </div>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">live peak</span><b id="crankPeak">0.0 kW</b></div>
+            <div class="mini"><span class="label">vs factory</span><b id="crankVsRef">—</b></div>
+            <div class="mini"><span class="label">vs baseline</span><b id="crankVsBase">—</b></div>
+            <div class="mini"><span class="label">rpm limit</span><b id="crankRpmLimit">—</b></div>
+          </div>
+          <canvas id="crankChart" width="960" height="230"></canvas>
+          <div class="legendrow">
+            <span class="lg lg-live">live crank</span>
+            <span class="lg lg-ref">factory target</span>
+            <span class="lg lg-base">baseline</span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Engine health</h2>
+            <span class="pill" id="healthStatus">—</span>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">peak</span><b id="healthPeak">—</b></div>
+            <div class="mini"><span class="label">baseline</span><b id="healthBase">—</b></div>
+            <div class="mini"><span class="label">deficit</span><b id="healthDeficit">—</b></div>
+            <div class="mini"><span class="label">rpm shift</span><b id="healthShift">—</b></div>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">low third</span><b id="healthLow">—</b></div>
+            <div class="mini"><span class="label">mid third</span><b id="healthMid">—</b></div>
+            <div class="mini"><span class="label">top third</span><b id="healthTop">—</b></div>
+          </div>
+          <div class="warnline" id="healthFlags">crank-curve wear vs the engine's recorded baseline</div>
+          <button id="healthCheck" class="ghostbtn" type="button">Assess wear (live crank sweep)</button>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Tuning session</h2>
+            <span class="pill" id="tuneCount">0 pulls</span>
+          </div>
+          <div class="control-grid">
+            <div class="field">
+              <label for="tuneLabel"><span>config label</span></label>
+              <input id="tuneLabel" type="text" placeholder="jet 118 / ignition 15° / …">
+            </div>
+            <div class="field" style="align-self:end">
+              <button id="tuneCapture" class="ghostbtn" type="button">Capture pull (live crank)</button>
+            </div>
+            <div class="field" style="align-self:end">
+              <button id="tuneClear" class="ghostbtn" type="button">Clear all</button>
+            </div>
+          </div>
+          <canvas id="tuneChart" width="960" height="230"></canvas>
+          <div id="tuneList" class="tune-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Run detail</h2>
+            <span class="pill" id="detailTitle">select run</span>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">power</span><b id="detailPower">0.0 kW</b></div>
+            <div class="mini"><span class="label">torque</span><b id="detailTorque">0.0 N·m</b></div>
+            <div class="mini"><span class="label">rpm</span><b id="detailRpm">0</b></div>
+            <div class="mini"><span class="label">temp</span><b id="detailTemp">0 °C</b></div>
+            <div class="mini"><span class="label">samples</span><b id="detailSamples">0</b></div>
+          </div>
+          <canvas id="detailRPMChart" width="960" height="220"></canvas>
+          <canvas id="detailTimeChart" width="960" height="220" style="margin-top:10px"></canvas>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Recommendations</h2>
+            <span class="pill" id="recommendationTitle">select run</span>
+          </div>
+          <div id="recommendationList" class="recommendation-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Session repeatability</h2>
+            <span class="pill" id="sessionRecommendationTitle">select session</span>
+          </div>
+          <div id="sessionRecommendationList" class="recommendation-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Compare</h2>
+            <span class="pill" id="compareTitle">select 2-6 runs</span>
+          </div>
+          <canvas id="compareChart" width="960" height="240"></canvas>
+          <div id="compareList" class="run-list compare-list" style="margin-top:10px"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Active run</h2>
+            <span class="pill" id="activeRunPill">no active run</span>
+          </div>
+          <div class="record-grid">
+            <input id="runNotes" type="text" placeholder="Run note">
+            <button id="recordStart" class="runbtn" type="button">REC</button>
+            <button id="recordStop" class="stopbtn" type="button">STOP</button>
+          </div>
+          <div class="strip">
+            <div class="mini"><span class="label">max power</span><b id="sumPower">0.0 kW</b></div>
+            <div class="mini"><span class="label">max torque</span><b id="sumTorque">0.0 N·m</b></div>
+            <div class="mini"><span class="label">rpm at power</span><b id="sumRpm">0</b></div>
+            <div class="mini"><span class="label">max temp</span><b id="sumTemp">0 °C</b></div>
+            <div class="mini"><span class="label">samples</span><b id="sumSamples">0</b></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right">
+        <section class="panel">
+          <div class="panel-head"><h2>Controls</h2><span class="pill" id="cmdState">idle</span></div>
+          <div class="controls">
+            <div class="control-grid">
+              <div class="field">
+                <label for="mode"><span>mode</span></label>
+                <select id="mode">
+                  <option value="manual">manual</option>
+                  <option value="RPM_HOLD">RPM_HOLD</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sp"><span>sp</span><span id="spVal">0</span></label>
+                <input id="sp" type="number" min="0" max="22000" step="100" value="0">
+              </div>
+            </div>
+            <div>
+              <div class="range-head"><strong>throttle</strong><span><span id="thrVal">0</span>%</span></div>
+              <input id="throttle" type="range" min="0" max="100" value="0">
+            </div>
+            <div>
+              <div class="range-head"><strong>brake</strong><span><span id="brakeVal">0</span>%</span></div>
+              <input id="brake" type="range" min="0" max="100" value="0">
+            </div>
+            <div class="buttons">
+              <button id="start" class="runbtn" type="button">RUN</button>
+              <button id="stop" class="stopbtn" type="button">STOP</button>
+              <button id="zero" class="ghostbtn" type="button">ZERO</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Session setup</h2><span class="pill" id="activeSessionPill">no session</span></div>
+          <div class="controls">
+            <div class="field">
+              <label for="sessionTitle"><span>session</span></label>
+              <input id="sessionTitle" type="text" placeholder="Test day / baseline">
+            </div>
+            <div class="control-grid">
+              <div class="field">
+                <label for="sessionSelect"><span>active</span></label>
+                <select id="sessionSelect"><option value="">none</option></select>
+              </div>
+              <div class="field">
+                <label for="kartSelect"><span>kart</span></label>
+                <select id="kartSelect"><option value="">none</option></select>
+              </div>
+              <div class="field">
+                <label for="engineSelect"><span>engine</span></label>
+                <select id="engineSelect"><option value="">none</option></select>
+              </div>
+              <div class="field">
+                <label for="driverSelect"><span>driver</span></label>
+                <select id="driverSelect"><option value="">none</option></select>
+              </div>
+              <div class="field">
+                <label for="conditionSelect"><span>condition</span></label>
+                <select id="conditionSelect"><option value="">none</option></select>
+              </div>
+              <div class="field">
+                <label for="sessionNotes"><span>notes</span></label>
+                <input id="sessionNotes" type="text" placeholder="Track, jetting, weather">
+              </div>
+            </div>
+            <div class="buttons">
+              <button id="sessionCreate" class="runbtn" type="button">Session</button>
+              <button id="sessionReload" class="ghostbtn" type="button">Reload</button>
+              <button id="sessionClear" class="ghostbtn" type="button">Clear</button>
+            </div>
+            <div class="control-grid">
+              <div class="field">
+                <label for="refKind"><span>add</span></label>
+                <select id="refKind">
+                  <option value="karts">kart</option>
+                  <option value="engines">engine</option>
+                  <option value="drivers">driver</option>
+                  <option value="conditions">condition</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="refName"><span>name</span></label>
+                <input id="refName" type="text" placeholder="Name">
+              </div>
+              <div class="field">
+                <label for="refDetail"><span>detail</span></label>
+                <input id="refDetail" type="text" placeholder="Chassis / model / temp C">
+              </div>
+              <div class="field">
+                <label for="refNotes"><span>notes</span></label>
+                <input id="refNotes" type="text" placeholder="Optional">
+              </div>
+            </div>
+            <button id="refCreate" class="ghostbtn" type="button">Add reference</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Devices</h2><span class="pill" id="deviceStamp">status</span></div>
+          <div id="deviceList" class="device-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Calibration</h2><span class="pill" id="calCount">0</span></div>
+          <div class="controls">
+            <div class="control-grid">
+              <div class="field">
+                <label for="calKind"><span>kind</span></label>
+                <select id="calKind">
+                  <option value="load_cell">load_cell</option>
+                  <option value="rpm">rpm</option>
+                  <option value="temp">temp</option>
+                  <option value="inertia">inertia</option>
+                  <option value="brake">brake</option>
+                  <option value="throttle">throttle</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="calVersion"><span>version</span></label>
+                <input id="calVersion" type="text" placeholder="bench-a">
+              </div>
+            </div>
+            <div class="field">
+              <label for="calParams"><span>params</span></label>
+              <input id="calParams" type="text" value='{"k_hx":0,"zero_cnt":0,"lever_m":0.3,"teeth":58,"temp_offset":0,"inertia_kg_m2":0.95,"local_gravity":9.80665}'>
+            </div>
+            <div class="triple-grid">
+              <div class="field">
+                <label for="calKHx"><span>k_hx</span></label>
+                <input id="calKHx" type="number" step="0.001" value="0">
+              </div>
+              <div class="field">
+                <label for="calZero"><span>zero_cnt</span></label>
+                <input id="calZero" type="number" step="1" value="0">
+              </div>
+              <div class="field">
+                <label for="calLever"><span>lever_m</span></label>
+                <input id="calLever" type="number" step="0.0001" value="0.3000">
+              </div>
+              <div class="field">
+                <label for="calTeeth"><span>teeth</span></label>
+                <input id="calTeeth" type="number" step="1" value="58">
+              </div>
+              <div class="field">
+                <label for="calTempOffset"><span>temp_offset</span></label>
+                <input id="calTempOffset" type="number" step="0.1" value="0">
+              </div>
+              <div class="field">
+                <label for="calInertia"><span>inertia</span></label>
+                <input id="calInertia" type="number" step="0.001" value="0.950">
+              </div>
+              <div class="field">
+                <label for="calGravity" title="Local acceleration of gravity, m/s2. Set the local value for your site."><span>local_gravity</span></label>
+                <input id="calGravity" type="number" step="0.0001" value="9.80665" title="Set the local value for your site (m/s2)">
+              </div>
+            </div>
+            <div class="buttons">
+              <button id="calActive" class="ghostbtn" type="button">Active</button>
+              <button id="calBuild" class="ghostbtn" type="button">Protocol</button>
+              <button id="calSave" class="runbtn" type="button">Save</button>
+              <button id="calReload" class="ghostbtn" type="button">Reload</button>
+            </div>
+          </div>
+          <div id="calList" class="device-list" style="margin-top:10px"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>CSV import</h2><span class="pill" id="importState">idle</span></div>
+          <div class="controls">
+            <div class="field">
+              <label for="importRunId"><span>run id</span></label>
+              <input id="importRunId" type="number" min="1" step="1" placeholder="selected run">
+            </div>
+            <div class="field">
+              <label for="csvFile"><span>file</span></label>
+              <input id="csvFile" type="file" accept=".csv,text/csv">
+            </div>
+            <div class="field">
+              <label for="importFormat"><span>format</span></label>
+              <select id="importFormat">
+                <option value="">native</option>
+                <option value="aim">AiM</option>
+                <option value="mychron">MyChron</option>
+              </select>
+            </div>
+            <button id="csvImport" class="runbtn" type="button">Import</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Attachments</h2><span class="pill" id="attachmentState">idle</span></div>
+          <div class="controls">
+            <div class="control-grid">
+              <div class="field">
+                <label for="attachmentEntityType"><span>entity</span></label>
+                <select id="attachmentEntityType">
+                  <option value="run">run</option>
+                  <option value="session">session</option>
+                  <option value="calibration">calibration</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="attachmentEntityId"><span>id</span></label>
+                <input id="attachmentEntityId" type="number" min="1" step="1" placeholder="selected run">
+              </div>
+            </div>
+            <div class="field">
+              <label for="attachmentFile"><span>file</span></label>
+              <input id="attachmentFile" type="file" accept=".pdf,.csv,.txt,.log,.jpg,.jpeg,.png,application/pdf,text/*,image/*">
+            </div>
+            <div class="field">
+              <label for="attachmentNotes"><span>notes</span></label>
+              <input id="attachmentNotes" type="text" placeholder="calibration protocol / stand photo">
+            </div>
+            <div class="buttons">
+              <button id="attachmentUpload" class="runbtn" type="button">Upload</button>
+              <button id="attachmentReload" class="ghostbtn" type="button">Reload</button>
+              <button id="attachmentRun" class="ghostbtn" type="button">Run</button>
+            </div>
+          </div>
+          <div id="attachmentList" class="attachment-list" style="margin-top:10px"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Recent runs</h2><span class="pill" id="runCount">0</span></div>
+          <div class="control-grid" style="margin-bottom:8px">
+            <div class="field">
+              <label for="journalTag"><span>tag</span></label>
+              <input id="journalTag" type="text" placeholder="cockpit">
+            </div>
+            <div class="field">
+              <label for="journalMode"><span>mode</span></label>
+              <select id="journalMode">
+                <option value="">all</option>
+                <option value="manual">manual</option>
+                <option value="RPM_HOLD">RPM_HOLD</option>
+              </select>
+            </div>
+          </div>
+          <div class="buttons" style="margin-bottom:8px">
+            <button id="journalPrev" class="ghostbtn" type="button">Prev</button>
+            <button id="journalApply" class="ghostbtn" type="button">Apply</button>
+            <button id="journalNext" class="ghostbtn" type="button">Next</button>
+          </div>
+          <div id="runList" class="run-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Events</h2><span class="pill" id="eventCount">0</span></div>
+          <div id="eventList" class="event-list"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      connected: false,
+      run: false,
+      activeRun: null,
+      activeSessionID: 0,
+      journalOffset: 0,
+      journalLimit: 7,
+      points: [],
+      enginePoints: [],
+      engineTargets: null,
+      engineRefCatalog: [],
+      tuningPulls: [],
+      detailSamples: [],
+      selectedRunID: null,
+      compareSelection: [],
+      compare: null,
+      calActive: true,
+      refs: { sessions: [], karts: [], engines: [], drivers: [], conditions: [] },
+      status: {},
+      lastTelemetryAt: 0,
+      telemetry: { rpm: 0, torque_Nm: 0, power_W: 0, temp_C: 0, throttle_act: 0, mode: 'manual' }
+    };
+
+    const el = id => document.getElementById(id);
+    const fmt = (value, digits = 0) => Number(value || 0).toFixed(digits);
+    const pctToPermille = value => Math.round(Number(value || 0) * 10);
+    const permilleToPct = value => Math.round(Number(value || 0) / 10);
+    const selectedID = id => Number(el(id).value || 0);
+
+    function setDot(id, status) {
+      const dot = el(id);
+      dot.classList.toggle('ok', status === 'ok');
+      dot.classList.toggle('warn', status === 'warn');
+    }
+
+    function setWS(connected) {
+      state.connected = connected;
+      setDot('wsDot', connected ? 'ok' : 'bad');
+      el('wsText').textContent = connected ? 'WS online' : 'WS offline';
+    }
+
+    function setFresh() {
+      const fresh = Date.now() - state.lastTelemetryAt < 3500;
+      setDot('freshDot', fresh ? 'ok' : 'bad');
+      el('freshText').textContent = fresh ? 'live' : 'offline';
+    }
+
+    function renderStatus(status) {
+      state.status = status || {};
+      el('contract').textContent = state.status.contract || '2.1';
+      setDot('hostDot', state.status.hostd === 'online' ? 'ok' : 'bad');
+      el('hostText').textContent = `hostd ${state.status.hostd || 'unknown'}`;
+      setDot('mqttDot', state.status.mqtt === 'online' ? 'ok' : state.status.mqtt === 'unknown' ? 'warn' : 'bad');
+      el('mqttText').textContent = `MQTT ${state.status.mqtt || 'unknown'}`;
+      setDot('daqDot', state.status.daq === 'online' ? 'ok' : state.status.daq === 'sil' ? 'warn' : 'bad');
+      el('daqText').textContent = `DAQ ${state.status.daq || 'unknown'}`;
+      setDot('recDot', state.status.recording ? 'ok' : 'bad');
+      el('recText').textContent = state.status.recording ? `REC #${state.status.active_run_id}` : 'REC off';
+      el('activeRunPill').textContent = state.status.active_run_id ? `run #${state.status.active_run_id}` : 'no active run';
+    }
+
+    function renderTelemetry(data) {
+      state.lastTelemetryAt = Date.now();
+      state.telemetry = { ...state.telemetry, ...data };
+      const powerKW = (state.telemetry.power_W || 0) / 1000;
+      el('rpm').textContent = fmt(state.telemetry.rpm, 0);
+      el('torque').textContent = fmt(state.telemetry.torque_Nm, 1);
+      el('power').textContent = fmt(powerKW, 1);
+      el('temp').textContent = fmt(state.telemetry.temp_C, 0);
+      // 2nd channel (engine / crankshaft): contract 2.2 provides torque_engine_Nm/rpm_engine
+      const hasEngine = state.telemetry.rpm_engine != null || state.telemetry.torque_engine_Nm != null;
+      const engRpm = Number(state.telemetry.rpm_engine || 0);
+      const engTorque = Number(state.telemetry.torque_engine_Nm || 0);
+      const engPowerKW = engTorque * engRpm * Math.PI / 30 / 1000; // P = T·ω, ω = rpm·2π/60
+      el('engRpm').textContent = fmt(engRpm, 0);
+      el('engTorque').textContent = fmt(engTorque, 1);
+      el('engPower').textContent = fmt(engPowerKW, 1);
+      el('engineReadouts').classList.toggle('noEngine', !hasEngine);
+      el('engChanTag').textContent = hasEngine ? '2nd channel' : 'no 2nd channel';
+      el('liveMode').textContent = state.telemetry.mode || el('mode').value;
+      el('liveSP').textContent = state.telemetry.sp ?? el('sp').value;
+      el('liveBrake').textContent = `${permilleToPct(state.telemetry.brake ?? pctToPermille(el('brake').value))}%`;
+      el('liveRun').textContent = String(state.run);
+      el('throttleAct').textContent = `${permilleToPct(state.telemetry.throttle_act)}%`;
+      el('log').textContent = state.telemetry.received_at || new Date().toISOString();
+      state.points.push({
+        rpm: Number(state.telemetry.rpm || 0),
+        torque: Number(state.telemetry.torque_Nm || 0),
+        power: powerKW
+      });
+      if (state.points.length > 180) state.points.shift();
+      drawChart();
+      // Live crank curve (2nd channel) for the "Crank vs targets" screen.
+      if (hasEngine && engRpm > 0) {
+        state.enginePoints.push({ rpm: engRpm, torque: engTorque, power: engPowerKW });
+        if (state.enginePoints.length > 400) state.enginePoints.shift();
+        drawCrankChart();
+        updateCrankPeaks();
+      }
+      setFresh();
+    }
+
+    function renderFault(data) {
+      const line = el('faultLine');
+      line.textContent = `${data.severity || 'fault'} · ${data.code || 'unknown'} · ${data.message || ''}`;
+      line.classList.add('show');
+      addEvent(data.code || 'fault', data.message || 'fault');
+    }
+
+    function esc(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function addEvent(code, message) {
+      const item = document.createElement('div');
+      item.className = 'rowitem';
+      item.innerHTML = `<span class="event-code"></span><strong></strong>`;
+      item.querySelector('.event-code').textContent = code;
+      item.querySelector('strong').textContent = message;
+      el('eventList').prepend(item);
+      while (el('eventList').children.length > 8) el('eventList').lastElementChild.remove();
+      el('eventCount').textContent = String(el('eventList').children.length);
+    }
+
+    function drawChart() {
+      const canvas = el('chart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#46513e';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = 20 + i * ((h - 42) / 4);
+        ctx.beginPath();
+        ctx.moveTo(42, y);
+        ctx.lineTo(w - 18, y);
+        ctx.stroke();
+      }
+      const maxRpm = Math.max(1000, ...state.points.map(p => p.rpm));
+      const maxTorque = Math.max(30, ...state.points.map(p => p.torque));
+      const maxPower = Math.max(10, ...state.points.map(p => p.power));
+      drawLine(ctx, maxRpm, maxTorque, p => p.torque, '#5cc8c1');
+      drawLine(ctx, maxRpm, maxPower, p => p.power, '#b69ad8');
+    }
+
+    function drawLine(ctx, maxRpm, maxY, pick, color) {
+      if (state.points.length < 2) return;
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      state.points.forEach((point, index) => {
+        const x = 42 + (point.rpm / maxRpm) * (w - 60);
+        const y = h - 22 - (pick(point) / maxY) * (h - 44);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // --- "Crank vs targets" screen: live crank curve over the factory target and baseline ---
+    function drawCrankChart() {
+      const canvas = el('crankChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const t = state.engineTargets;
+      const ref = t && t.reference ? t.reference.curve : [];
+      const base = t && t.baseline ? t.baseline.curve : [];
+      const rpmLimit = t && t.rpm_limit ? t.rpm_limit : 0;
+      const maxRpm = Math.max(1000, rpmLimit, ...state.enginePoints.map(p => p.rpm), ...ref.map(c => c[0]), ...base.map(c => c[0]));
+      const maxPow = Math.max(5, ...state.enginePoints.map(p => p.power), ...ref.map(c => c[2]), ...base.map(c => c[2])) * 1.1;
+      ctx.strokeStyle = '#46513e'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) { const y = 20 + i * ((h - 42) / 4); ctx.beginPath(); ctx.moveTo(42, y); ctx.lineTo(w - 18, y); ctx.stroke(); }
+      const X = rpm => 42 + (rpm / maxRpm) * (w - 60);
+      const Y = pow => h - 22 - (pow / maxPow) * (h - 44);
+      if (rpmLimit > 0) { ctx.strokeStyle = '#c05b5b'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(rpmLimit), 18); ctx.lineTo(X(rpmLimit), h - 20); ctx.stroke(); ctx.setLineDash([]); }
+      const curveLine = (pts, color) => {
+        if (!pts || pts.length < 2) return;
+        const s = [...pts].sort((a, b) => a[0] - b[0]);
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+        s.forEach((c, i) => { const x = X(c[0]), y = Y(c[2]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+      };
+      curveLine(ref, '#7ee0a0');
+      curveLine(base, '#b69ad8');
+      if (state.enginePoints.length > 1) {
+        const s = [...state.enginePoints].sort((a, b) => a.rpm - b.rpm);
+        ctx.strokeStyle = '#e2b04a'; ctx.lineWidth = 2; ctx.beginPath();
+        s.forEach((p, i) => { const x = X(p.rpm), y = Y(p.power); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
+    }
+
+    function updateCrankPeaks() {
+      const peak = state.enginePoints.reduce((m, p) => Math.max(m, p.power), 0);
+      el('crankPeak').textContent = `${peak.toFixed(1)} kW`;
+      const t = state.engineTargets;
+      const pct = (target) => `${(peak / target - 1) * 100 >= 0 ? '+' : ''}${((peak / target - 1) * 100).toFixed(0)}% (${target.toFixed(1)})`;
+      const refPk = t && t.reference ? t.reference.peak_kw : 0;
+      const basePk = t && t.baseline ? t.baseline.peak_kw : 0;
+      el('crankVsRef').textContent = (refPk > 0 && peak > 0) ? pct(refPk) : '—';
+      el('crankVsBase').textContent = (basePk > 0 && peak > 0) ? pct(basePk) : '—';
+    }
+
+    async function loadEngineReferenceCatalog() {
+      try {
+        const cat = await api('/api/v1/engine-references');
+        state.engineRefCatalog = cat || [];
+        el('crankRef').innerHTML = '<option value="">—</option>' +
+          state.engineRefCatalog.map(r => `<option value="${esc(r.id)}">${esc(r.name)} · ${(r.power_kw || 0).toFixed(0)} kW</option>`).join('');
+      } catch (e) { /* the catalogue is optional */ }
+    }
+
+    async function loadEngineTargets(id) {
+      state.enginePoints = [];
+      if (!id) { state.engineTargets = null; el('crankTag').textContent = 'select engine'; el('crankRpmLimit').textContent = '—'; drawCrankChart(); updateCrankPeaks(); return; }
+      try {
+        const t = await api(`/api/v1/engines/${id}/targets`);
+        state.engineTargets = t;
+        el('crankRef').value = t.reference_id || '';
+        el('crankRpmLimit').textContent = t.rpm_limit ? `${t.rpm_limit} rpm` : '—';
+        const parts = [];
+        if (t.reference) parts.push(`factory ${t.reference.name}`);
+        if (t.baseline) parts.push(`baseline v${t.baseline.version}`);
+        el('crankTag').textContent = parts.length ? parts.join(' · ') : 'no target assigned';
+        drawCrankChart(); updateCrankPeaks();
+      } catch (e) { el('crankTag').textContent = 'targets error'; }
+    }
+
+    async function assignEngineTarget() {
+      const id = el('crankEngine').value;
+      if (!id) return;
+      const engine = (state.refs.engines || []).find(e => String(e.id) === String(id));
+      if (!engine) return;
+      try {
+        await api(`/api/v1/engines/${id}`, { method: 'PUT', body: JSON.stringify({ ...engine, reference_id: el('crankRef').value }) });
+        await loadReferences();
+        await loadEngineTargets(id);
+      } catch (e) { el('crankTag').textContent = 'assign failed (engineer role required)'; }
+    }
+
+    // --- "Engine health" screen: crank-curve wear vs baseline (parity with health.py) ---
+    function binCrankCurve(points, bin = 500) {
+      const bins = new Map();
+      points.forEach(p => {
+        const b = Math.round(p.rpm / bin) * bin;
+        const e = bins.get(b);
+        if (!e || p.power > e.power) bins.set(b, { n: b, torque: p.torque, power: p.power });
+      });
+      return [...bins.values()].sort((a, b) => a.n - b.n).map(e => [e.n, e.torque, e.power]);
+    }
+
+    function renderHealth(h) {
+      const st = h.status || '—';
+      el('healthStatus').textContent = st === 'no_baseline' ? 'no baseline' : st;
+      el('healthStatus').className = 'pill health-' + st;
+      if (st === 'no_baseline') {
+        ['healthPeak', 'healthBase', 'healthDeficit', 'healthShift', 'healthLow', 'healthMid', 'healthTop'].forEach(id => el(id).textContent = '—');
+        el('healthFlags').textContent = h.message || 'record an engine baseline';
+        return;
+      }
+      const rd = h.region_torque_drop_pct || {};
+      el('healthPeak').textContent = `${(h.peak_power_kw || 0).toFixed(1)} kW`;
+      el('healthBase').textContent = `${(h.baseline_peak_kw || 0).toFixed(1)} kW`;
+      el('healthDeficit').textContent = `${(h.peak_power_drop_pct || 0).toFixed(1)}%`;
+      el('healthShift').textContent = `${h.peak_rpm_shift > 0 ? '+' : ''}${h.peak_rpm_shift || 0}`;
+      el('healthLow').textContent = `${(rd.low || 0).toFixed(1)}%`;
+      el('healthMid').textContent = `${(rd.mid || 0).toFixed(1)}%`;
+      el('healthTop').textContent = `${(rd.top || 0).toFixed(1)}%`;
+      el('healthFlags').textContent = (h.flags || []).join(' · ') || 'no wear flags';
+    }
+
+    async function assessHealth() {
+      const id = el('crankEngine').value;
+      if (!id) { el('healthStatus').textContent = 'select engine'; return; }
+      const curve = binCrankCurve(state.enginePoints);
+      if (curve.length < 2) { el('healthStatus').textContent = 'need a live sweep'; return; }
+      try {
+        const h = await api(`/api/v1/engines/${id}/health`, { method: 'POST', body: JSON.stringify({ curve }) });
+        renderHealth(h);
+      } catch (e) { el('healthStatus').textContent = 'health error'; }
+    }
+
+    // --- "Tuning session" screen: capture and compare crank runs across configs ---
+    const TUNE_COLORS = ['#e2b04a', '#7ee0a0', '#b69ad8', '#5cc8c1', '#e08a8a', '#8ab4f8', '#d8b46a', '#9ad8a0'];
+    function pullPeaks(curve) {
+      let kw = 0, nm = 0, rpmAtKw = 0;
+      curve.forEach(c => { if (c[2] > kw) { kw = c[2]; rpmAtKw = c[0]; } if (c[1] > nm) nm = c[1]; });
+      return { kw, nm, rpmAtKw };
+    }
+    function capturePull() {
+      const curve = binCrankCurve(state.enginePoints);
+      if (curve.length < 2) { el('tuneCount').textContent = 'need a live sweep'; return; }
+      const label = (el('tuneLabel').value || '').trim() || `pull ${state.tuningPulls.length + 1}`;
+      const color = TUNE_COLORS[state.tuningPulls.length % TUNE_COLORS.length];
+      state.tuningPulls.push({ label, curve, color, ...pullPeaks(curve) });
+      el('tuneLabel').value = '';
+      renderTuneList(); drawTuningChart();
+    }
+    function deletePull(i) { state.tuningPulls.splice(i, 1); renderTuneList(); drawTuningChart(); }
+    function clearPulls() { state.tuningPulls = []; renderTuneList(); drawTuningChart(); }
+    function renderTuneList() {
+      const n = state.tuningPulls.length;
+      el('tuneCount').textContent = `${n} pull${n === 1 ? '' : 's'}`;
+      const bestKW = Math.max(0, ...state.tuningPulls.map(p => p.kw));
+      el('tuneList').innerHTML = state.tuningPulls.map((p, i) => `
+        <div class="tune-row">
+          <span class="sw" style="background:${p.color}"></span>
+          <span class="lbl">${esc(p.label)}</span>
+          <span class="num ${p.kw === bestKW && bestKW > 0 ? 'best' : ''}">${p.kw.toFixed(1)} kW</span>
+          <span class="num">${p.nm.toFixed(1)} N·m</span>
+          <span class="num">${p.rpmAtKw.toFixed(0)} rpm</span>
+          <button data-pull="${i}" title="remove">✕</button>
+        </div>`).join('');
+      el('tuneList').querySelectorAll('button[data-pull]').forEach(b =>
+        b.addEventListener('click', () => deletePull(Number(b.dataset.pull))));
+    }
+    function drawTuningChart() {
+      const canvas = el('tuneChart'); if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const all = state.tuningPulls;
+      const maxRpm = Math.max(1000, ...all.flatMap(p => p.curve.map(c => c[0])));
+      const maxPow = Math.max(5, ...all.flatMap(p => p.curve.map(c => c[2]))) * 1.1;
+      ctx.strokeStyle = '#46513e'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) { const y = 20 + i * ((h - 42) / 4); ctx.beginPath(); ctx.moveTo(42, y); ctx.lineTo(w - 18, y); ctx.stroke(); }
+      const X = rpm => 42 + (rpm / maxRpm) * (w - 60);
+      const Y = pow => h - 22 - (pow / maxPow) * (h - 44);
+      all.forEach(p => {
+        if (p.curve.length < 2) return;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.beginPath();
+        p.curve.forEach((c, i) => { const x = X(c[0]), y = Y(c[2]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+      });
+    }
+
+    async function api(path, options = {}) {
+      const body = options.body;
+      const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+      const headers = isForm ? (options.headers || {}) : { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      const res = await fetch(path, {
+        ...options,
+        headers
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (res.status === 204) return null;
+      return res.json();
+    }
+
+    async function sendSetpoint() {
+      const throttle = pctToPermille(el('throttle').value);
+      const brake = pctToPermille(el('brake').value);
+      const payload = {
+        mode: el('mode').value,
+        sp: Number(el('sp').value || 0),
+        throttle,
+        brake,
+        run: state.run
+      };
+      el('thrVal').textContent = String(permilleToPct(throttle));
+      el('brakeVal').textContent = String(permilleToPct(brake));
+      el('spVal').textContent = String(payload.sp);
+      el('liveRun').textContent = String(state.run);
+      el('cmdState').textContent = 'sending';
+      try {
+        await api('/setpoint', { method: 'POST', body: JSON.stringify(payload) });
+        el('cmdState').textContent = state.run ? 'run' : 'stop';
+      } catch (err) {
+        el('cmdState').textContent = 'error';
+        addEvent('command', err.message);
+      }
+    }
+
+    async function loadStatus() {
+      try {
+        const status = await api('/api/v1/status');
+        renderStatus(status);
+      } catch (err) {
+        setDot('hostDot', 'bad');
+        el('hostText').textContent = 'hostd offline';
+      }
+    }
+
+    async function loadRuns() {
+      try {
+        const params = new URLSearchParams({
+          limit: String(state.journalLimit),
+          offset: String(state.journalOffset)
+        });
+        if (el('journalTag').value.trim()) params.set('tag', el('journalTag').value.trim());
+        if (el('journalMode').value) params.set('mode', el('journalMode').value);
+        const runs = await api(`/api/v1/runs?${params.toString()}`);
+        el('runCount').textContent = `${state.journalOffset + 1}-${state.journalOffset + runs.length}`;
+        el('runList').innerHTML = runs.map(run => {
+          const summary = run.summary || {};
+          return `<div class="rowitem">
+            <div><strong>#${run.id} · ${esc(run.mode)}</strong><span>${run.samples || 0} samples · ${fmt((summary.max_power_W || 0) / 1000, 1)} kW</span></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input class="select-run" type="checkbox" data-compare-id="${run.id}" ${state.compareSelection.includes(run.id) ? 'checked' : ''} title="compare">
+              <button type="button" data-run-id="${run.id}">Open</button>
+            </div>
+          </div>`;
+        }).join('');
+        el('runList').querySelectorAll('button[data-run-id]').forEach(button => {
+          button.addEventListener('click', () => loadRunDetail(Number(button.dataset.runId)));
+        });
+        el('runList').querySelectorAll('input[data-compare-id]').forEach(input => {
+          input.addEventListener('change', () => toggleCompareRun(Number(input.dataset.compareId), input.checked));
+        });
+        if (state.status.active_run_id) {
+          const active = runs.find(run => run.id === state.status.active_run_id);
+          if (active) renderActiveRun(active);
+        }
+      } catch (err) {
+        el('runList').innerHTML = '';
+        el('runCount').textContent = '0';
+        addEvent('runs', err.message);
+      }
+    }
+
+    async function toggleCompareRun(runID, checked) {
+      if (checked) {
+        if (!state.compareSelection.includes(runID)) state.compareSelection.push(runID);
+      } else {
+        state.compareSelection = state.compareSelection.filter(id => id !== runID);
+      }
+      state.compareSelection = state.compareSelection.slice(0, 6);
+      syncCompareURL();
+      if (state.compareSelection.length >= 2) await loadCompare();
+      else {
+        state.compare = null;
+        el('compareTitle').textContent = 'select 2-6 runs';
+        el('compareList').innerHTML = '';
+        drawCompareChart();
+      }
+      loadRuns();
+    }
+
+    async function loadCompare() {
+      try {
+        const ids = state.compareSelection.join(',');
+        const compare = await api(`/api/v1/runs/compare?ids=${ids}&baseline_id=${state.compareSelection[0]}&bin_rpm=250`);
+        state.compare = compare;
+        el('compareTitle').textContent = `baseline #${compare.baseline_id} · ${compare.runs.length} runs`;
+        renderCompareList();
+        drawCompareChart();
+      } catch (err) {
+        addEvent('compare', err.message);
+      }
+    }
+
+    function syncCompareURL() {
+      const url = new URL(location.href);
+      if (state.compareSelection.length) url.searchParams.set('compare', state.compareSelection.join(','));
+      else url.searchParams.delete('compare');
+      history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+
+    function loadCompareFromURL() {
+      const raw = new URLSearchParams(location.search).get('compare') || '';
+      state.compareSelection = raw.split(',')
+        .map(value => Number(value.trim()))
+        .filter(value => Number.isInteger(value) && value > 0)
+        .slice(0, 6);
+      if (state.compareSelection.length >= 2) loadCompare();
+    }
+
+    function renderCompareList() {
+      const runs = (state.compare && state.compare.runs) || [];
+      el('compareList').innerHTML = runs.map(item => {
+        const points = item.points || [];
+        const peakDelta = points.reduce((max, point) => Math.max(max, point.delta_power_W || 0), 0);
+        const run = item.run || {};
+        return `<div class="rowitem">
+          <div><strong>#${run.id} · ${esc(run.mode)}</strong><span>${points.length} bins · Δ ${fmt(peakDelta / 1000, 2)} kW</span></div>
+          <div style="display:flex;gap:8px">
+            <a href="/api/v1/runs/${run.id}/export.csv">CSV</a>
+            <a href="/api/v1/runs/${run.id}/export.parquet">Parquet</a>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function drawCompareChart() {
+      const canvas = el('compareChart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#46513e';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = 18 + i * ((h - 38) / 4);
+        ctx.beginPath();
+        ctx.moveTo(42, y);
+        ctx.lineTo(w - 18, y);
+        ctx.stroke();
+      }
+      const runs = (state.compare && state.compare.runs) || [];
+      const allPoints = runs.flatMap(item => item.points || []);
+      if (allPoints.length < 2) return;
+      const maxRpm = Math.max(1000, ...allPoints.map(point => point.rpm || 0));
+      const maxPower = Math.max(1, ...allPoints.map(point => (point.power_W || 0) / 1000));
+      const colors = ['#f0b84d', '#5cc8c1', '#b69ad8', '#69c27d', '#e15d4f', '#eef2e8'];
+      runs.forEach((item, runIndex) => {
+        const points = item.points || [];
+        ctx.strokeStyle = colors[runIndex % colors.length];
+        ctx.lineWidth = runIndex === 0 ? 3 : 2;
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          const x = 42 + ((point.rpm || 0) / maxRpm) * (w - 60);
+          const y = h - 20 - (((point.power_W || 0) / 1000) / maxPower) * (h - 40);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+    }
+
+    function renderActiveRun(run) {
+      state.activeRun = run;
+      const summary = run.summary || {};
+      el('activeRunPill').textContent = `run #${run.id}`;
+      el('sumPower').textContent = `${fmt((summary.max_power_W || 0) / 1000, 1)} kW`;
+      el('sumTorque').textContent = `${fmt(summary.max_torque_Nm, 1)} N·m`;
+      el('sumRpm').textContent = fmt(summary.rpm_at_max_power, 0);
+      el('sumTemp').textContent = `${fmt(summary.max_temp_C, 0)} °C`;
+      el('sumSamples').textContent = String(run.samples || 0);
+    }
+
+    async function loadRunDetail(runID) {
+      try {
+        const [run, samples] = await Promise.all([
+          api(`/api/v1/runs/${runID}`),
+          api(`/api/v1/runs/${runID}/samples?x=time&downsample=600`)
+        ]);
+        state.selectedRunID = runID;
+        el('importRunId').value = String(runID);
+        el('attachmentEntityType').value = 'run';
+        el('attachmentEntityId').value = String(runID);
+        const summary = run.summary || {};
+        state.detailSamples = samples || [];
+        el('detailTitle').textContent = `run #${run.id} · ${run.mode}`;
+        el('detailPower').textContent = `${fmt((summary.max_power_W || 0) / 1000, 1)} kW`;
+        el('detailTorque').textContent = `${fmt(summary.max_torque_Nm, 1)} N·m`;
+        el('detailRpm').textContent = fmt(summary.rpm_at_max_power, 0);
+        el('detailTemp').textContent = `${fmt(summary.max_temp_C, 0)} °C`;
+        el('detailSamples').textContent = String(run.samples || 0);
+        drawDetailCharts();
+        await loadRecommendations(runID);
+        await loadAttachments();
+      } catch (err) {
+        addEvent('detail', err.message);
+      }
+    }
+
+    async function loadRecommendations(runID) {
+      try {
+        const payload = await api(`/api/v1/runs/${runID}/recommendations`);
+        const recommendations = payload.recommendations || [];
+        el('recommendationTitle').textContent = `run #${payload.run_id} · ${recommendations.length}`;
+        el('recommendationList').innerHTML = recommendations.map(item => `
+          <div class="rowitem">
+            <span class="event-code">${esc(item.severity)}</span>
+            <div><strong>${esc(item.title)}</strong><span>${esc(item.explanation)}</span></div>
+          </div>
+        `).join('');
+      } catch (err) {
+        el('recommendationTitle').textContent = 'unavailable';
+        addEvent('recommendations', err.message);
+      }
+    }
+
+    async function loadSessionRecommendations(sessionID) {
+      if (!sessionID) {
+        el('sessionRecommendationTitle').textContent = 'select session';
+        el('sessionRecommendationList').innerHTML = '';
+        return;
+      }
+      try {
+        const payload = await api(`/api/v1/sessions/${sessionID}/recommendations`);
+        const recommendations = payload.recommendations || [];
+        el('sessionRecommendationTitle').textContent = `session #${payload.session_id} · ${recommendations.length}`;
+        el('sessionRecommendationList').innerHTML = recommendations.map(item => `
+          <div class="rowitem">
+            <span class="event-code">${esc(item.severity)}</span>
+            <div><strong>${esc(item.title)}</strong><span>${esc(item.explanation)}</span></div>
+          </div>
+        `).join('');
+      } catch (err) {
+        el('sessionRecommendationTitle').textContent = 'unavailable';
+        addEvent('recommendations', err.message);
+      }
+    }
+
+    function drawDetailCharts() {
+      drawSampleChart(el('detailRPMChart'), state.detailSamples, 'rpm', [
+        ['torque_Nm', '#5cc8c1', value => value],
+        ['power_W', '#b69ad8', value => value / 1000]
+      ]);
+      drawSampleChart(el('detailTimeChart'), state.detailSamples, 'time', [
+        ['rpm', '#f0b84d', value => value],
+        ['temp_C', '#69c27d', value => value]
+      ]);
+    }
+
+    function drawSampleChart(canvas, samples, axis, series) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#46513e';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = 18 + i * ((h - 36) / 4);
+        ctx.beginPath();
+        ctx.moveTo(42, y);
+        ctx.lineTo(w - 18, y);
+        ctx.stroke();
+      }
+      if (!samples || samples.length < 2) return;
+      const firstTS = Date.parse(samples[0].ts || 0);
+      const lastTS = Date.parse(samples[samples.length - 1].ts || 0);
+      const maxX = axis === 'rpm'
+        ? Math.max(1000, ...samples.map(sample => sample.rpm || 0))
+        : Math.max(1, (lastTS - firstTS) / 1000);
+      const maxY = Math.max(1, ...samples.flatMap(sample => series.map(([key, , map]) => map(sample[key] || 0))));
+      series.forEach(([key, color, map]) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        samples.forEach((sample, index) => {
+          const xValue = axis === 'rpm'
+            ? Number(sample.rpm || 0)
+            : Math.max(0, (Date.parse(sample.ts || 0) - firstTS) / 1000);
+          const yValue = map(sample[key] || 0);
+          const x = 42 + (xValue / maxX) * (w - 60);
+          const y = h - 20 - (yValue / maxY) * (h - 38);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+    }
+
+    async function loadAudit() {
+      try {
+        const events = await api('/api/v1/audit-log');
+        el('eventCount').textContent = String(events.length);
+        el('eventList').innerHTML = events.slice(0, 8).map(event => `
+          <div class="rowitem">
+            <span class="event-code">${esc(event.action)}</span>
+            <strong>${esc(event.entity_type)}${event.entity_id ? ' #' + esc(event.entity_id) : ''}</strong>
+          </div>
+        `).join('');
+      } catch (err) {
+        addEvent('audit', err.message);
+      }
+    }
+
+    async function loadDevices() {
+      try {
+        const devices = await api('/api/v1/devices');
+        el('deviceStamp').textContent = new Date().toLocaleTimeString();
+        el('deviceList').innerHTML = devices.map(device => `
+        <div class="rowitem">
+          <div><strong>${esc(device.id)}</strong><span>${esc(device.kind)} · ${esc(device.contract || 'n/a')} · ${device.latency_ms || 0} ms</span></div>
+          <span class="pill">${esc(device.status)}</span>
+        </div>
+      `).join('');
+      } catch (err) {
+        addEvent('devices', err.message);
+      }
+    }
+
+    async function loadCalibrations() {
+      try {
+        const calibrations = await api('/api/v1/calibrations');
+        el('calCount').textContent = String(calibrations.length);
+        el('calList').innerHTML = calibrations.slice(0, 6).map(calibration => `
+          <div class="rowitem">
+            <div><strong>${esc(calibration.kind)} · ${esc(calibration.version)}</strong><span>${esc(calibration.notes || JSON.stringify(calibration.params || {}))}</span></div>
+            <span class="pill">${calibration.active ? 'active' : 'saved'}</span>
+          </div>
+        `).join('');
+      } catch (err) {
+        addEvent('calibration', err.message);
+      }
+    }
+
+    function optionLabel(item, kind) {
+      if (!item) return '';
+      if (kind === 'sessions') return `#${item.id} · ${item.title || 'session'}`;
+      if (kind === 'engines') return `#${item.id} · ${item.name || 'engine'}${item.model ? ' · ' + item.model : ''}`;
+      if (kind === 'conditions') return `#${item.id} · ${item.name || 'condition'}${item.air_temp_C ? ' · ' + item.air_temp_C + ' C' : ''}`;
+      return `#${item.id} · ${item.name || kind.slice(0, -1)}`;
+    }
+
+    function fillSelect(id, items, kind) {
+      const select = el(id);
+      const current = select.value;
+      select.innerHTML = '<option value="">none</option>' + items.map(item =>
+        `<option value="${esc(item.id)}">${esc(optionLabel(item, kind))}</option>`
+      ).join('');
+      if ([...select.options].some(option => option.value === current)) select.value = current;
+    }
+
+    async function loadReferences() {
+      try {
+        const [sessions, karts, engines, drivers, conditions] = await Promise.all([
+          api('/api/v1/sessions'),
+          api('/api/v1/karts'),
+          api('/api/v1/engines'),
+          api('/api/v1/drivers'),
+          api('/api/v1/conditions')
+        ]);
+        state.refs = { sessions, karts, engines, drivers, conditions };
+        fillSelect('sessionSelect', sessions, 'sessions');
+        fillSelect('kartSelect', karts, 'karts');
+        fillSelect('engineSelect', engines, 'engines');
+        fillSelect('driverSelect', drivers, 'drivers');
+        fillSelect('conditionSelect', conditions, 'conditions');
+        const crankSel = el('crankEngine').value; // keep the engine selection on the crank screen
+        fillSelect('crankEngine', engines, 'engines');
+        if (crankSel) el('crankEngine').value = crankSel;
+        if (state.activeSessionID) el('sessionSelect').value = String(state.activeSessionID);
+      } catch (err) {
+        addEvent('references', err.message);
+      }
+    }
+
+    async function createReference() {
+      try {
+        const kind = el('refKind').value;
+        const name = el('refName').value.trim();
+        if (!name) {
+          addEvent('reference', 'name required');
+          return;
+        }
+        const detail = el('refDetail').value.trim();
+        const notes = el('refNotes').value.trim();
+        const payload = { name, notes };
+        if (kind === 'karts') payload.chassis = detail;
+        else if (kind === 'engines') payload.model = detail;
+        else if (kind === 'conditions') payload.air_temp_C = Number(detail || 0);
+        const created = await api(`/api/v1/${kind}`, { method: 'POST', body: JSON.stringify(payload) });
+        addEvent(`${kind}.create`, `#${created.id} ${created.name}`);
+        el('refName').value = '';
+        el('refDetail').value = '';
+        el('refNotes').value = '';
+        await loadReferences();
+      } catch (err) {
+        addEvent('reference', err.message);
+      }
+    }
+
+    async function createSession() {
+      try {
+        const session = await api('/api/v1/sessions', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: el('sessionTitle').value.trim() || 'Dyno session',
+            kart_id: selectedID('kartSelect'),
+            engine_id: selectedID('engineSelect'),
+            driver_id: selectedID('driverSelect'),
+            condition_id: selectedID('conditionSelect'),
+            notes: el('sessionNotes').value.trim()
+          })
+        });
+        state.activeSessionID = session.id;
+        el('activeSessionPill').textContent = `session #${session.id}`;
+        addEvent('session.create', session.title || `session #${session.id}`);
+        loadSessionRecommendations(session.id);
+        await loadReferences();
+      } catch (err) {
+        addEvent('session', err.message);
+      }
+    }
+
+    function setActiveSession() {
+      state.activeSessionID = selectedID('sessionSelect');
+      el('activeSessionPill').textContent = state.activeSessionID ? `session #${state.activeSessionID}` : 'no session';
+      loadSessionRecommendations(state.activeSessionID);
+    }
+
+    function buildCalibrationParams() {
+      const params = {
+        k_hx: Number(el('calKHx').value || 0),
+        zero_cnt: Number(el('calZero').value || 0),
+        lever_m: Number(el('calLever').value || 0.3),
+        teeth: Number(el('calTeeth').value || 58),
+        temp_offset: Number(el('calTempOffset').value || 0),
+        inertia_kg_m2: Number(el('calInertia').value || 0.95),
+        local_gravity: Number(el('calGravity').value || 9.80665) // set the local value for your site
+      };
+      el('calParams').value = JSON.stringify(params);
+      if (!el('calVersion').value.trim()) {
+        el('calVersion').value = new Date().toISOString().slice(0, 10) + '-stand-cal';
+      }
+      addEvent('calibration.protocol', 'params built');
+    }
+
+    async function saveCalibration() {
+      try {
+        const params = JSON.parse(el('calParams').value || '{}');
+        const calibration = await api('/api/v1/calibrations', {
+          method: 'POST',
+          body: JSON.stringify({
+            kind: el('calKind').value,
+            version: el('calVersion').value.trim(),
+            active: state.calActive,
+            params,
+            notes: el('runNotes').value.trim()
+          })
+        });
+        addEvent('calibration', `${calibration.kind} ${calibration.version}`);
+        await loadCalibrations();
+      } catch (err) {
+        addEvent('calibration', err.message);
+      }
+    }
+
+    async function importCSV() {
+      const file = el('csvFile').files[0];
+      const runID = Number(el('importRunId').value || state.selectedRunID || state.status.active_run_id || 0);
+      if (!file) {
+        addEvent('import.csv', 'select CSV file');
+        return;
+      }
+      if (!runID) {
+        addEvent('import.csv', 'select run id');
+        return;
+      }
+      const form = new FormData();
+      form.append('file', file);
+      const format = el('importFormat').value;
+      const query = `run_id=${runID}` + (format ? `&format=${format}` : '');
+      el('importState').textContent = 'uploading';
+      try {
+        const result = await api(`/api/v1/imports/csv?${query}`, { method: 'POST', body: form });
+        el('importState').textContent = `${result.samples} samples`;
+        addEvent('import.csv', `run #${result.run_id}: ${result.samples} samples`);
+        await loadRunDetail(result.run_id);
+        await loadRuns();
+      } catch (err) {
+        el('importState').textContent = 'error';
+        addEvent('import.csv', err.message);
+      }
+    }
+
+    async function loadAttachments() {
+      const entityType = el('attachmentEntityType').value;
+      const entityID = el('attachmentEntityId').value.trim();
+      if (!entityType || !entityID) {
+        el('attachmentList').innerHTML = '';
+        el('attachmentState').textContent = 'select entity';
+        return;
+      }
+      try {
+        const attachments = await api(`/api/v1/attachments?entity_type=${encodeURIComponent(entityType)}&entity_id=${encodeURIComponent(entityID)}`);
+        el('attachmentState').textContent = String(attachments.length);
+        el('attachmentList').innerHTML = attachments.map(file => `
+          <div class="rowitem">
+            <div><strong>${esc(file.filename)}</strong><span>${fmt((file.size_bytes || 0) / 1024, 1)} KB · ${esc(file.notes || file.content_type || 'file')}</span></div>
+            <a href="/api/v1/attachments/${file.id}">Open</a>
+          </div>
+        `).join('');
+      } catch (err) {
+        el('attachmentState').textContent = 'error';
+        addEvent('attachments', err.message);
+      }
+    }
+
+    async function uploadAttachment() {
+      const file = el('attachmentFile').files[0];
+      const entityType = el('attachmentEntityType').value;
+      const entityID = el('attachmentEntityId').value.trim();
+      if (!file) {
+        addEvent('attachments', 'select file');
+        return;
+      }
+      if (!entityID) {
+        addEvent('attachments', 'select entity id');
+        return;
+      }
+      const form = new FormData();
+      form.append('entity_type', entityType);
+      form.append('entity_id', entityID);
+      form.append('notes', el('attachmentNotes').value.trim());
+      form.append('file', file);
+      el('attachmentState').textContent = 'uploading';
+      try {
+        const saved = await api('/api/v1/attachments', { method: 'POST', body: form });
+        el('attachmentState').textContent = 'saved';
+        el('attachmentFile').value = '';
+        addEvent('attachment.upload', `${saved.entity_type} #${saved.entity_id}: ${saved.filename}`);
+        await loadAttachments();
+        await loadAudit();
+      } catch (err) {
+        el('attachmentState').textContent = 'error';
+        addEvent('attachments', err.message);
+      }
+    }
+
+    async function startRecording() {
+      try {
+        const run = await api('/api/v1/runs', {
+          method: 'POST',
+          body: JSON.stringify({
+            session_id: state.activeSessionID,
+            mode: el('mode').value,
+            notes: el('runNotes').value.trim(),
+            tags: ['cockpit'],
+            start_now: true
+          })
+        });
+        renderActiveRun(run);
+        addEvent('run.start', `run #${run.id}`);
+        await refreshAll();
+      } catch (err) {
+        addEvent('record', err.message);
+      }
+    }
+
+    async function stopRecording() {
+      try {
+        await api('/runs/stop', { method: 'POST' });
+        state.activeRun = null;
+        el('activeRunPill').textContent = 'no active run';
+        await refreshAll();
+      } catch (err) {
+        addEvent('record', err.message);
+      }
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => setWS(true);
+      ws.onclose = () => {
+        setWS(false);
+        setTimeout(connectWS, 1400);
+      };
+      ws.onerror = () => ws.close();
+      ws.onmessage = event => {
+        try {
+          const data = JSON.parse(event.data);
+          if (!data.type || data.type === 'telemetry') renderTelemetry(data);
+          else if (data.type === 'status') renderStatus(data);
+          else if (data.type === 'fault') renderFault(data);
+          else if (data.type === 'run_event') addEvent(data.event || 'run', data.message || `run #${data.run_id}`);
+        } catch (err) {
+          addEvent('ws', err.message);
+        }
+      };
+    }
+
+    async function refreshAll() {
+      await loadStatus();
+      await Promise.all([loadRuns(), loadAudit()]);
+      await Promise.all([loadDevices(), loadCalibrations(), loadReferences(), loadEngineReferenceCatalog()]);
+    }
+
+    el('crankEngine').addEventListener('change', () => loadEngineTargets(el('crankEngine').value));
+    el('crankAssign').addEventListener('click', assignEngineTarget);
+    el('healthCheck').addEventListener('click', assessHealth);
+    el('tuneCapture').addEventListener('click', capturePull);
+    el('tuneClear').addEventListener('click', clearPulls);
+
+    el('throttle').addEventListener('input', sendSetpoint);
+    el('brake').addEventListener('input', sendSetpoint);
+    el('sp').addEventListener('change', sendSetpoint);
+    el('mode').addEventListener('change', sendSetpoint);
+    el('start').addEventListener('click', () => { state.run = true; sendSetpoint(); });
+    el('stop').addEventListener('click', () => { state.run = false; sendSetpoint(); });
+    el('zero').addEventListener('click', () => { state.points = []; drawChart(); addEvent('zero', 'tare requested'); });
+    el('estop').addEventListener('click', () => {
+      state.run = false;
+      el('throttle').value = 0;
+      el('brake').value = 0;
+      sendSetpoint();
+      addEvent('estop', 'command sent');
+    });
+    el('recordStart').addEventListener('click', startRecording);
+    el('recordStop').addEventListener('click', stopRecording);
+    el('calActive').addEventListener('click', () => {
+      state.calActive = !state.calActive;
+      el('calActive').textContent = state.calActive ? 'Active' : 'Saved';
+    });
+    el('calSave').addEventListener('click', saveCalibration);
+    el('calBuild').addEventListener('click', buildCalibrationParams);
+    el('calReload').addEventListener('click', loadCalibrations);
+    el('csvImport').addEventListener('click', importCSV);
+    el('attachmentUpload').addEventListener('click', uploadAttachment);
+    el('attachmentReload').addEventListener('click', loadAttachments);
+    el('attachmentRun').addEventListener('click', () => {
+      const runID = state.selectedRunID || state.status.active_run_id || 0;
+      el('attachmentEntityType').value = 'run';
+      el('attachmentEntityId').value = runID ? String(runID) : '';
+      loadAttachments();
+    });
+    el('attachmentEntityType').addEventListener('change', loadAttachments);
+    el('attachmentEntityId').addEventListener('change', loadAttachments);
+    el('sessionCreate').addEventListener('click', createSession);
+    el('sessionReload').addEventListener('click', loadReferences);
+    el('sessionClear').addEventListener('click', () => { state.activeSessionID = 0; el('sessionSelect').value = ''; setActiveSession(); });
+    el('sessionSelect').addEventListener('change', setActiveSession);
+    el('refCreate').addEventListener('click', createReference);
+    el('journalApply').addEventListener('click', () => { state.journalOffset = 0; loadRuns(); });
+    el('journalPrev').addEventListener('click', () => {
+      state.journalOffset = Math.max(0, state.journalOffset - state.journalLimit);
+      loadRuns();
+    });
+    el('journalNext').addEventListener('click', () => {
+      state.journalOffset += state.journalLimit;
+      loadRuns();
+    });
+
+    setInterval(setFresh, 1000);
+    setInterval(refreshAll, 5000);
+    drawChart();
+    drawCompareChart();
+    refreshAll();
+    loadCompareFromURL();
+    connectWS();
+  </script>
+</body>
+</html>

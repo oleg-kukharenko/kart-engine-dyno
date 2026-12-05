@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+; hx711.pio — non-blocking HX711 read (strain-gauge bridge, torque) by a PIO state machine.
+;
+; Replaces the blocking bit-bang (~2.9 ms/read). PIO waits for ready (DOUT low),
+; clocks 24 bits MSB-first + a 25th pulse (gain 128) and pushes the 24-bit word
+; into the RX FIFO; the CPU picks up the fresh value without waiting. Format matches the
+; bit-bang; sign extension of bit23 is done by the CPU (torque_read).
+;
+; The clock is ASYMMETRIC, as in the bit-bang: HIGH phase is short (<60 us, otherwise the
+; HX711 enters power-down), LOW phase is long (~150 us, so the Nano in HIL has time to
+; output the next bit via PCINT on the SCK falling edge). Data is stable for the whole LOW
+; phase, so we sample on the rising edge (no extra settle needed).
+;
+; DOUT (GP8) is both the ready signal (wait) and the data line (in). SCK (GP6) is side-set.
+; Bit order: shift LEFT (the first sampled MSB ends up in bit 23).
+
+.program hx711
+.side_set 1                     ; SCK
+.wrap_target
+    wait 0 pin 0   side 0        ; DOUT low = frame ready (MSB presented); SCK low
+    set x, 23      side 0        ; 24 bits
+bitloop:
+    nop            side 1 [3]    ; SCK high, hold ~47 us, otherwise the Nano, delayed by PCINT,
+    in pins, 1     side 1        ;   "sleeps through" a narrow edge (prevPortD low->now low, edge not
+                                 ;   counted -> missed clock -> frame shift -> spike). <60 us power-down.
+    jmp x-- bitloop side 0 [15]  ; SCK low (falling edge -> Nano next bit), long LOW ~150 us
+    nop            side 1 [3]    ; 25th pulse high (gain=128), ~47 us, no read
+    push noblock   side 0 [15]   ; SCK low + 24-bit word -> RX FIFO
+.wrap
+
+% c-sdk {
+#include "hardware/gpio.h"
+static inline void hx711_program_init(PIO pio, uint sm, uint offset,
+                                      uint sck, uint dout) {
+    pio_sm_config c = hx711_program_get_default_config(offset);
+    sm_config_set_sideset_pins(&c, sck);      // SCK via side-set
+    sm_config_set_in_pins(&c, dout);          // DOUT as in-pin[0] (for both wait and in)
+    sm_config_set_in_shift(&c, false, false, 24); // shift LEFT, autopush off, 24 bits
+    // HIGH ~47 us (5 cycles: nop[3]+in), LOW ~150 us (16 cycles [15]) at clkdiv 1175 /
+    // sysclk 125 MHz (cycle ~9.4 us). HIGH < 60 us (HX711 power-down), but wide enough
+    // for the Nano to reliably register the edge (otherwise spikes from missed clocks).
+    sm_config_set_clkdiv(&c, 1175.0f);
+    pio_gpio_init(pio, sck);
+    pio_gpio_init(pio, dout);
+    pio_sm_set_consecutive_pindirs(pio, sm, sck, 1, true);    // SCK output
+    pio_sm_set_consecutive_pindirs(pio, sm, dout, 1, false);  // DOUT input
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

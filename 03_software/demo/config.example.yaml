@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copy this file to config.yaml (which is gitignored) and fill in your values.
+# config.yaml holds ALL secrets for the demo — never commit it.
+
+auth:
+  tester:                 # full-control login (operate the stand, runs, tests)
+    user: root
+    pass: CHANGE-ME
+  observer:               # read-only login
+    user: viewer
+    pass: CHANGE-ME
+  whitelist: []           # optional: IP allowlist that may hold the tester lock ([] = any)
+  tester_ttl_sec: 60      # tester single-session lock timeout
+
+llm:
+  api_key: ""             # Anthropic API key — enables the AI assistant (run debrief + technical chat).
+                          # Leave empty to run the dashboard WITHOUT the assistant.
+model: claude-haiku-4-5   # LLM model for the assistant (e.g. claude-haiku-4-5, claude-opus-4-8)

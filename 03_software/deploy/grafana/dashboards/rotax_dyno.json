@@ -1,0 +1,109 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "title": "ROTAX Dyno — engineering",
+  "uid": "rotax-dyno-eng",
+  "tags": ["rotax", "dyno"],
+  "time": { "from": "now-30d", "to": "now" },
+  "timezone": "utc",
+  "templating": {
+    "list": [
+      {
+        "name": "run_id",
+        "label": "Run",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+        "query": "SELECT id::text FROM runs ORDER BY started_at DESC",
+        "refresh": 1,
+        "sort": 0,
+        "includeAll": false,
+        "multi": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "RPM",
+      "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "rotrpm", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+          "rawSql": "SELECT ts AS \"time\", rpm FROM telemetry_samples WHERE run_id = ${run_id} ORDER BY ts"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Power (W)",
+      "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "watt", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+          "rawSql": "SELECT ts AS \"time\", power_w FROM telemetry_samples WHERE run_id = ${run_id} ORDER BY ts"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Torque (Nm)",
+      "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "none", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+          "rawSql": "SELECT ts AS \"time\", torque_nm FROM telemetry_samples WHERE run_id = ${run_id} ORDER BY ts"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Retarder temperature (C)",
+      "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "celsius", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+          "rawSql": "SELECT ts AS \"time\", temp_c FROM telemetry_samples WHERE run_id = ${run_id} ORDER BY ts"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Runs (latest 50)",
+      "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "datasource": { "type": "postgres", "uid": "rotax-timescale" },
+          "rawSql": "SELECT id, session_id, mode, started_at, max_power_w, max_torque_nm, rpm_at_max_power, max_temp_c FROM runs ORDER BY started_at DESC LIMIT 50"
+        }
+      ]
+    }
+  ]
+}

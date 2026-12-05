@@ -1,0 +1,85 @@
+# Local editor/workspace state
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.bak
+*.orig
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Go and general build outputs
+bin/
+dist/
+coverage.out
+
+# Embedded/CMake/Arduino build outputs
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.elf
+*.uf2
+*.hex
+*.bin
+*.map
+*.dis
+
+# JavaScript, if added later
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data and backups
+backups/
+*.dump
+*.sql.gz
+*.tar.gz
+*.tgz
+_backup*/
+_backup_*/
+
+# Incoming/update staging area; unpack source packages here, then copy current files into the project tree.
+_incoming/
+
+# Local Docker/DB data directories if ever bind-mounted
+pgdata/
+postgres-data/
+mosquitto-data/
+grafana-data/
+*.zip
+
+# demo/cockpit secrets — never commit (Anthropic key + logins live in config.yaml)
+03_software/demo/config.yaml
+
+# cockpit runtime database (created next to rotax_api.py)
+03_software/demo/rotax.db
+*.sqlite3
+
+# Russian originals and private working notes (not published)
+/internal/

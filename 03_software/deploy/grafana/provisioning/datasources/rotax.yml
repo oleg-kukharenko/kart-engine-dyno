@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: 1
+
+# ROTAX engineering datasource. Points at the isolated ROTAX Postgres/TimescaleDB
+# service inside the compose network. Credentials come from the same env the db
+# service uses, so no secrets are hardcoded here.
+datasources:
+  - name: ROTAX Timescale
+    uid: rotax-timescale
+    type: postgres
+    access: proxy
+    url: db:5432
+    user: $POSTGRES_USER
+    isDefault: true
+    editable: false
+    jsonData:
+      database: $POSTGRES_DB
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: true
+    secureJsonData:
+      password: $POSTGRES_PASSWORD

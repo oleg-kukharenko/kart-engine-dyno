@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamometer Stand — Control Console (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%232f81f7' stroke-width='3'/%3E%3Cpath d='M16 16 L24 9' stroke='%232f81f7' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e151d; --panel:#16202c; --panel2:#1b2735; --line:#26384a;
+    --txt:#cdd9e6; --dim:#7e93a6; --amber:#ffb347; --teal:#36c2c2;
+    --grn:#46c178; --red:#e6493f; --reddark:#7d241f; --accent:#36c2c2;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:'Inter',system-ui,Segoe UI,Roboto,sans-serif;font-size:14px}
+  .mono{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px}
+  a{color:var(--accent)}
+  /* top bar */
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;
+    position:sticky;top:0;z-index:30;box-shadow:0 10px 22px -12px rgba(0,0,0,.7)}
+  /* brand must be able to shrink, otherwise it pushes E-STOP onto a second row */
+  .brand{display:flex;align-items:center;gap:11px;min-width:0;flex-shrink:1}
+  .brand img{width:68px;height:68px;display:block;flex-shrink:0}
+  .brand h1{font-size:15px;margin:0;letter-spacing:.05em;text-transform:uppercase;font-weight:700;min-width:0}
+  .brand h1 small{display:block;font-size:10px;color:var(--dim);letter-spacing:.16em;margin-top:3px;text-transform:none;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:7px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--grn);box-shadow:0 0 8px var(--grn)}
+  .spacer{flex:1}
+  /* Force E-STOP onto its own header row, right-aligned, so the header layout
+     stays identical regardless of how wide the other header items are. */
+  .rowbreak{flex-basis:100%;width:100%;height:0}
+  .iconbtn{width:33px;height:33px;border-radius:50%;border:2px solid var(--accent);background:transparent;
+    color:var(--accent);font-size:17px;font-weight:700;cursor:pointer;display:flex;align-items:center;
+    justify-content:center;padding:0;line-height:1}
+  .iconbtn.serif{font-family:serif;font-size:19px}
+  .iconbtn:hover{background:var(--accent);color:#0d1117}
+  .estop{margin-left:auto;background:var(--red);color:#fff;border:2px solid #ff7a70;border-radius:10px;
+    padding:11px 16px;font-weight:800;letter-spacing:.03em;cursor:pointer;font-size:13px;
+    min-width:0;white-space:nowrap;flex-shrink:0;text-align:center;box-shadow:0 0 0 4px rgba(230,73,63,.15)}
+  .estop:active{transform:translateY(1px)}
+  /* layout */
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+    margin:0 0 12px;font-weight:700}
+  /* readouts */
+  .reads{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .ro{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px 14px;position:relative;overflow:hidden}
+  .ro .lab{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
+  .ro .val{font-size:36px;font-weight:600;line-height:1.05;margin-top:4px}
+  .ro .unit{font-size:13px;color:var(--dim);margin-left:6px;font-weight:400}
+  .ro .sub{font-size:11px;color:var(--dim);margin-top:2px}
+  .ro.rpm .val{color:var(--amber)} .ro.trq .val{color:var(--teal)}
+  .ro.pwr .val{color:#fff} .ro.tmp .val{color:var(--grn)}
+  .ro.warn{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+  .ro.warn .val{color:var(--red)}
+  .mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .mb{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .mb .lab{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+  .mb .bar{height:7px;background:#0c131a;border-radius:4px;margin-top:7px;overflow:hidden}
+  .mb .fill{height:100%;width:0%;border-radius:4px}
+  canvas{width:100%;height:236px;display:block;background:#0c131a;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+  /* controls */
+  .seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px}
+  .seg button{background:var(--panel2);color:var(--dim);border:1px solid var(--line);
+    border-radius:7px;padding:9px 6px;font-size:12px;cursor:pointer;font-weight:600}
+  .seg button.on{background:#22405a;color:#fff;border-color:#3d6f96}
+  .sl{margin:0 0 13px}
+  .sl.off{opacity:.34;pointer-events:none;filter:saturate(.3)}
+  .sl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+  .sl .name{font-size:12px;font-weight:600}
+  .sl .v{font-size:14px;font-weight:600}
+  .sl .v small{color:var(--dim);font-weight:400;font-size:11px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;
+    background:#0c131a;border-radius:4px;outline:none;border:1px solid var(--line)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--amber);border:3px solid #0e151d;cursor:pointer;box-shadow:0 0 6px rgba(255,179,71,.5)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--amber);
+    border:3px solid #0e151d;cursor:pointer}
+  .sl.brk input[type=range]::-webkit-slider-thumb{background:var(--teal);box-shadow:0 0 6px rgba(54,194,194,.5)}
+  .sl.lim input[type=range]::-webkit-slider-thumb{background:var(--red)}
+  .grp{border-top:1px solid var(--line);margin:14px 0;padding-top:12px}
+  .grp .gh{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin-bottom:11px}
+  .btns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:6px}
+  .btns button{padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--txt);font-weight:700;cursor:pointer;font-size:13px;letter-spacing:.03em}
+  .btns .run{background:#1d5a37;border-color:#2e8a54;color:#fff}
+  .btns .run.stop{background:#5a1d1d;border-color:#8a2e2e}
+  .btns .rec.on{background:#5a4a1d;border-color:#8a722e;color:#fff}
+  .note{font-size:11px;color:var(--dim);margin-top:12px;line-height:1.5}
+  .banner{display:none;background:var(--reddark);border:1px solid var(--red);color:#ffd9d6;
+    border-radius:8px;padding:9px 14px;margin-top:12px;font-size:12px;font-weight:600}
+  .banner.show{display:block}
+  /* analytics */
+  .an{margin-top:14px}
+  .angrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:900px){.angrid{grid-template-columns:1fr}}
+  .anbox{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:13px 15px}
+  .anbox .h{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin-bottom:9px;
+    display:flex;align-items:center;gap:7px}
+  .anbox .h .tag{font-size:9px;border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:var(--dim);letter-spacing:.08em}
+  .kv{display:flex;justify-content:space-between;margin:5px 0;font-size:13px}
+  .kv b{font-weight:600}
+  .recs{list-style:none;margin:0;padding:0;font-size:12.5px;line-height:1.5}
+  .recs li{padding:6px 0 6px 20px;position:relative;border-top:1px solid #1b2733}
+  .recs li:first-child{border-top:0}
+  .recs li::before{content:'';position:absolute;left:2px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--dim)}
+  .recs li.info::before{background:var(--teal)} .recs li.warn::before{background:var(--amber)} .recs li.crit::before{background:var(--red)}
+  .debrief{font-size:12.5px;line-height:1.6;color:#c3d1de}
+  /* setpoint-segment table under the live chart */
+  .segwrap{overflow-x:auto;margin-top:8px}
+  .segwrap:empty{display:none}
+  table.segt{border-collapse:collapse;width:100%;font-size:11px}
+  table.segt th{color:var(--accent);font-weight:700;text-align:right;padding:3px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.segt td{color:#c3d1de;text-align:right;padding:3px 6px;border-bottom:1px solid #16212c;white-space:nowrap}
+  table.segt th:first-child,table.segt td:first-child,table.segt th:nth-child(2),table.segt td:nth-child(2){text-align:left}
+  /* modals */
+  .ov{position:fixed;inset:0;background:rgba(4,8,12,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .ov.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:720px;width:100%;
+    max-height:86vh;overflow:auto;padding:28px 32px;position:relative}
+  .modal h2{margin:0 0 14px;font-size:22px}
+  .modal h3{margin:18px 0 7px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  .modal p,.modal li{font-size:13.5px;line-height:1.6;color:#c3d1de}
+  .modal ul{margin:6px 0;padding-left:20px}
+  .modal .close{position:absolute;top:14px;right:18px;background:none;border:0;color:var(--dim);font-size:28px;cursor:pointer;line-height:1}
+  .modal .close:hover{color:#fff}
+  .toc{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:6px 0 18px}
+  .toch{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+  .toc a{display:block;color:var(--accent);cursor:pointer;font-size:13px;padding:3px 0;text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .ctab{width:100%;font-size:15px;border-collapse:collapse}
+  .ctab td{padding:9px 6px;vertical-align:middle}
+  .ctab td:first-child{width:44px;text-align:center;color:var(--dim)}
+  /* engine dropdown */
+  .engwrap{position:relative}
+  .engbtn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;
+    padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .engbtn b{color:var(--accent)}
+  .engmenu{position:absolute;top:calc(100% + 6px);right:0;width:300px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:40;display:none;padding:8px}
+  .engmenu.open{display:block}
+  .engitem{display:flex;align-items:center;gap:8px;padding:8px;border-radius:7px;cursor:pointer}
+  .engitem:hover{background:var(--panel2)} .engitem.sel{background:#22405a}
+  .engitem .info{flex:1;min-width:0} .engitem .s{font-weight:600;font-size:13px} .engitem .t{font-size:11px;color:var(--dim)}
+  .engitem .del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:17px;padding:2px 7px;display:inline-flex;align-items:center} .engitem .del:hover{color:var(--red)}
+  .engadd{width:100%;margin-top:6px;padding:9px;border-radius:7px;border:1px dashed var(--line);background:transparent;color:var(--accent);cursor:pointer;font-weight:600;font-size:12px}
+  .engempty{padding:12px;color:var(--dim);font-size:12px;text-align:center}
+  .field{margin-bottom:12px} .field label{display:block;font-size:11px;color:var(--dim);margin-bottom:5px}
+  .field input,.field select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:9px 10px;font-size:13px}
+  .modal .primary{background:#1d5a37;border:1px solid #2e8a54;color:#fff;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px}
+  .modal .danger{background:#7a1d1d;border:1px solid #b23c3c;color:#fff;padding:10px 22px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px}
+  .modal .danger:hover{background:#9a2626}
+  .modal .ghost{background:none;border:1px solid var(--line);color:#c3d1de;padding:10px 22px;border-radius:8px;cursor:pointer;font-size:13px}
+  .modal .ghost:hover{border-color:var(--dim)}
+  .btests{width:100%;margin-top:8px;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-weight:700;cursor:pointer;font-size:13px;letter-spacing:.03em}
+  .btests:hover{border-color:var(--accent);color:#fff}
+  .thead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .emeta{font-size:12px;color:var(--dim)} .emeta b{color:var(--txt)}
+  .ttbl-wrap{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  table.ttbl{width:100%;border-collapse:collapse;font-size:13px}
+  table.ttbl th{position:sticky;top:0;background:var(--panel2);color:var(--dim);font-size:10px;letter-spacing:.09em;text-transform:uppercase;text-align:left;padding:10px;border-bottom:1px solid var(--line);z-index:1}
+  table.ttbl td{padding:9px 10px;border-bottom:1px solid #1b2733;vertical-align:middle}
+  .score{display:inline-block;min-width:36px;text-align:center;padding:3px 8px;border-radius:6px;font-weight:700;font-size:12px}
+  .score.g{background:#1d5a37;color:#bff0d0} .score.m{background:#5a4a1d;color:#f0e0b0} .score.b{background:#5a1d1d;color:#f0c0c0}
+  .chbtn{background:var(--panel2);border:1px solid var(--line);color:var(--accent);border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px}
+  .chbtn:hover{border-color:var(--accent)}
+  .runchart{width:100%;height:200px;background:#0c131a;border:1px solid var(--line);border-radius:8px;margin-top:12px;display:none}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d5a37;border:1px solid #2e8a54;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:60;display:none}
+  .toast.show{display:block}
+  .readonly{opacity:.55;filter:saturate(.5);pointer-events:none}
+  .testlock #modeSeg, .testlock .sliders{opacity:.5}
+  .testlock .sl{opacity:.55}
+  .loginov{position:fixed;inset:0;background:#0b1017;display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .loginov.hidden{display:none}
+  .loginbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:32px 34px;max-width:400px;width:100%;text-align:center}
+  .loginbox h2{margin:0 0 6px;font-size:20px} .loginbox .lp{color:var(--dim);font-size:12px;margin:0 0 18px}
+  .rolesel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .rolebtn{background:var(--panel2);border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:11px;font-weight:600;cursor:pointer;font-size:13px}
+  .rolebtn.on{background:#22405a;color:#fff;border-color:#3d6f96}
+  .loginbox .field{text-align:left} .lerr{color:var(--red);font-size:12px;min-height:16px;margin:2px 0 12px;text-align:left}
+  .lp2{color:var(--dim);font-size:11px;margin:16px 0 0;line-height:1.5}
+  #whoami{cursor:pointer}
+  /* Compact tier: shrink the brand/pills first so E-STOP stays on the header row
+     instead of being wrapped onto a second line by flex-wrap. */
+  @media(max-width:1150px){
+    .top{gap:9px}
+    .brand img{width:50px;height:50px}
+    .brand h1{font-size:13px}
+    .brand h1 small{letter-spacing:.07em}
+    .pill{font-size:11px;padding:5px 9px}
+    .estop{font-size:12px;padding:10px 12px}
+  }
+  @media(max-width:940px){
+    .brand h1 small{display:none}     /* subtitle is the widest thing we can drop */
+    .brand img{width:42px;height:42px}
+    .estop{font-size:11px;padding:9px 10px;letter-spacing:0}
+  }
+  /* --- responsive: phones/tablets --- */
+  @media(max-width:680px){
+    .wrap{padding:10px}
+    .top{padding:9px 11px;gap:8px}
+    .brand img{width:56px;height:56px}
+    .brand h1{font-size:13px}
+    .estop{min-width:0;flex:1 1 100%;order:9;padding:12px}
+    .card{padding:12px}
+    .reads{gap:8px}
+    .ro{padding:10px 11px}
+    .ro .val{font-size:30px}
+    canvas{height:190px}
+    .modal{padding:22px 17px}
+    .modal h2{font-size:19px}
+  }
+  @media(max-width:430px){
+    .top{gap:7px 8px}
+    .brand h1 small{font-size:9px}
+    .pill{font-size:11px;padding:5px 9px}
+    .ro .val{font-size:26px}
+    .seg button{font-size:11px;padding:8px 4px}
+    .btns button{font-size:12px}
+    .engmenu{max-width:calc(100vw - 24px)}
+  }
+
+  /* dashboard rework */
+  .testbtns{display:flex;gap:8px;margin-top:8px}
+  .testbtns .btests{flex:1}
+  .tests-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 10px;flex-wrap:wrap}
+  .tests-toolbar label{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:7px;cursor:pointer}
+  .danger-sm{background:#7a1d1d;border:1px solid #b23c3c;color:#fff;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+  .danger-sm:hover{background:#9a2626}
+  .ghost-sm{background:none;border:1px solid var(--line);color:#c3d1de;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+  .ghost-sm:hover{border-color:var(--dim)}
+  .rowbtn{background:none;border:1px solid var(--line);color:#c3d1de;padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer}
+  .rowbtn:hover{border-color:var(--accent);color:#fff}
+  .rowbtn.warn:hover{border-color:#b23c3c;color:#ff9a9a}
+  .rowacts{display:flex;gap:6px}
+  .iact{background:var(--panel2);border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:15px;line-height:1;padding:5px 8px;color:var(--fg)}
+  .iact:hover{border-color:var(--accent)}
+  table.ttbl td.rowacts{white-space:nowrap}
+  .an-modal .recs li{margin:5px 0}
+  #pdfFrame{width:100%;height:66vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .pdfbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}
+  /* rules config */
+  .ruleitem{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:#0f1826}
+  .ruleitem .ri-rec{font-size:12.5px;color:#c3d1de;margin-top:4px;line-height:1.5}
+  .ruleitem .ri-acts{display:flex;gap:6px;flex-shrink:0}
+  .dim{color:var(--dim)} .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .ruleform{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:8px;background:#0f1826}
+  .rf-grid{display:grid;grid-template-columns:1fr 90px 110px 100px 90px;gap:8px}
+  .rf-grid label,.ruleform label{font-size:11px;color:var(--dim);display:block;margin:0 0 3px}
+  .ruleform input,.ruleform select,.ruleform textarea{width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid var(--line);background:#121a2b;color:var(--fg);font-size:13px}
+  .ruleform textarea{min-height:62px;resize:vertical}
+  .ai-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .ai-btn{background:#1d3a5a;border:1px solid #2e6f9a;color:#dbeafe;padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+  .ai-btn:disabled{opacity:.5;cursor:default}
+  .ai-status{font-size:11px;color:var(--dim)}
+  .rf-btns{display:flex;gap:8px;margin-top:10px}
+  .chatbox{border:1px solid var(--line);border-radius:10px;margin-top:14px;background:#0f1826}
+  .chatlog{max-height:220px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .chatmsg{font-size:13px;line-height:1.5;padding:9px 12px;border-radius:9px;max-width:88%;white-space:pre-wrap}
+  .chatmsg.user{align-self:flex-end;background:#22405a;color:#fff}
+  .chatmsg.assistant{align-self:flex-start;background:#141c2b;border:1px solid var(--line);color:#c3d1de}
+  .chatin{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+  .chatin input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:#121a2b;color:var(--fg);font-size:13px}
+  .chatacts{display:flex;gap:8px;justify-content:flex-end;padding:0 10px 10px}
+  .chatrun{padding:8px 12px 0;font-size:12px;color:var(--dim)}
+  .chatscope{padding:0 12px 11px;font-size:11.5px;line-height:1.55;color:var(--dim);border-top:1px solid var(--line);padding-top:9px;margin:0 10px}
+  .chatscope b{color:#8fa4b8}
+  .chatrun b{color:var(--accent)}
+  .rachat{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+  .rachat .m{font-size:12.5px;line-height:1.5;padding:8px 11px;border-radius:8px;white-space:pre-wrap}
+  .rachat .m.user{background:#22405a;color:#fff;align-self:flex-end;max-width:88%}
+  .rachat .m.assistant{background:#141c2b;border:1px solid var(--line);color:#c3d1de;align-self:flex-start;max-width:88%}
+  .kv2{display:flex;justify-content:space-between;font-size:13px;margin:5px 0}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+<div class="loginov" id="loginOv">
+  <div class="loginbox">
+    <h2>Dynamometer Stand — Sign in</h2>
+    <div class="lp" id="loginIp">&nbsp;</div>
+    <div class="rolesel">
+      <button class="rolebtn on" data-role="tester">Test technician</button>
+      <button class="rolebtn" data-role="observer">Observer</button>
+    </div>
+    <div class="field"><label>Username</label><input id="loginUser" autocomplete="username"></div>
+    <div class="field"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+    <div class="lerr" id="loginErr"></div>
+    <button class="primary" id="loginBtn" style="width:100%;padding:11px">Sign in</button>
+    <div class="lp2">Test technician controls the stand — only one at a time, to avoid control collisions. Observer is read-only. From the workshop network you are signed in automatically.</div>
+  </div>
+</div>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <h1><span data-i18n="title">Dynamometer Stand</span><small data-i18n="subtitle">kart engine dyno · stand shaft</small></h1>
+    </div>
+    <span class="pill" id="connPill" style="cursor:pointer" title="Workbench link"><span class="dot" id="connDot" style="background:var(--dim);box-shadow:none"></span><span id="connTxt" data-i18n="conn_stand">Workbench</span></span>
+    <span class="pill"><span class="dot" id="stDot" style="background:var(--dim);box-shadow:none"></span><span id="stTxt" data-i18n="st_active">Active</span></span>
+    <span class="spacer"></span>
+    <span class="pill" id="whoami" style="display:none" title="Sign out">—</span>
+    <div class="engwrap">
+      <button class="engbtn" id="btnEngine"><span data-i18n="engine">Engine</span>: <b id="engSel">—</b> ▾</button>
+      <div class="engmenu" id="engMenu"><div id="engList"></div><button class="engadd" id="engCompareBtn" data-i18n="cmp_btn">⚖ Compare engines</button><button class="engadd" id="engAddBtn" data-i18n="eng_add">+ Add engine</button></div>
+    </div>
+    <button class="iconbtn serif" id="btnInfo" title="Info">i</button>
+    <span class="rowbreak"></span>
+    <button class="estop" id="estop">⛔ <span data-i18n="estop">EMERGENCY STOP</span></button>
+  </div>
+
+  <div id="fault" class="banner" data-i18n="fault_msg">E-STOP engaged. Throttle and brake released. Press RESET to continue.</div>
+  <div id="overtemp" class="banner" data-i18n="overtemp_msg">Retarder over temperature — brake load automatically limited.</div>
+
+  <div class="grid">
+    <!-- LEFT: telemetry -->
+    <div class="card">
+      <h2 data-i18n="telemetry">Telemetry</h2>
+      <div class="reads">
+        <div class="ro rpm"><div class="lab" data-i18n="axle_speed">Engine speed</div><div><span class="val mono" id="rRpm">0</span><span class="unit">rpm</span></div><div class="sub" id="rRpmEng">engine 0 rpm</div></div>
+        <div class="ro trq"><div class="lab" data-i18n="torque">Engine-shaft torque</div><div><span class="val mono" id="rTrq">0</span><span class="unit">N·m</span></div><div class="sub" data-i18n="torque_sub">reaction, referred to the engine shaft</div></div>
+        <div class="ro pwr"><div class="lab" data-i18n="power">Engine-shaft power</div><div><span class="val mono" id="rPwr">0</span><span class="unit">kW</span></div><div class="sub" id="rHp">0 hp</div></div>
+        <div class="ro tmp" id="roTmp"><div class="lab" data-i18n="retarder_temp">Retarder temp</div><div><span class="val mono" id="rTmp">25</span><span class="unit">°C</span></div><div class="sub" id="rTmpSub" data-i18n="temp_norm">nominal</div></div>
+      </div>
+      <div class="mini">
+        <div class="mb"><div class="lab"><span data-i18n="brake_cur">Brake current (load)</span> <span id="rBrk" class="mono" style="float:right;color:var(--teal)">0%</span></div><div class="bar"><div class="fill" id="fBrk" style="background:var(--teal)"></div></div></div>
+        <div class="mb"><div class="lab"><span data-i18n="throttle">Throttle</span> <span id="rThr" class="mono" style="float:right;color:var(--amber)">0%</span></div><div class="bar"><div class="fill" id="fThr" style="background:var(--amber)"></div></div></div>
+      </div>
+      <canvas id="chart" width="700" height="236"></canvas>
+      <div class="note" data-i18n="curve_note">Dyno curve vs axle RPM: <span style="color:var(--teal)">power</span> and <span style="color:var(--amber)">torque</span>. Bright dots — live operating point; trailing lines — the tracks they leave. Bold overlay — the recorded run (REC).</div>
+
+      <div id="segTable" class="segwrap"></div>
+      <div class="note" data-i18n="seg_legend">Marks (▲) on the time axis show where a setpoint changed. THR — throttle %, LOAD — brake load %, nTGT — target shaft rpm, MTGT — target torque N·m, SWr — sweep rate rpm/s, SW0/SW1 — sweep start/end rpm, Tlim — temperature limit °C, nLIM — rpm limit. A dash (—) means the parameter is not used in that mode.</div>
+
+      <canvas id="crankChart" width="700" height="200"></canvas>
+      <div class="note" data-i18n="crank_note">Crankshaft vs factory class target: <span style="color:var(--teal)">power</span> and <span style="color:var(--amber)">torque</span> against crank RPM. Dashed — factory target for the selected engine class; solid — this run reduced to the crank (n×i, M/(i·η)).</div>
+    </div>
+
+    <!-- RIGHT: controls -->
+    <div class="card" id="controlsCard">
+      <h2 data-i18n="load_control">Load control</h2>
+      <div class="seg" id="modeSeg">
+        <button data-m="manual" class="on" data-i18n="mode_manual">Manual brake</button>
+        <button data-m="rpm" data-i18n="mode_rpm">Hold RPM</button>
+        <button data-m="trq" data-i18n="mode_trq">Hold torque</button>
+        <button data-m="sweep" data-i18n="mode_sweep">Sweep</button>
+      </div>
+
+      <div class="sl" id="sl-thr">
+        <div class="row"><span class="name" data-i18n="throttle_full">Throttle (engine)</span><span class="v mono" id="vThr">0<small> %</small></span></div>
+        <input type="range" id="iThr" min="0" max="100" value="0">
+      </div>
+
+      <div class="sl brk" id="sl-brk">
+        <div class="row"><span class="name" data-i18n="brake_load">Brake load (retarder current)</span><span class="v mono" id="vBrk">0<small> %</small></span></div>
+        <input type="range" id="iBrk" min="0" max="100" value="0">
+      </div>
+
+      <div class="sl brk off" id="sl-trpm">
+        <div class="row"><span class="name" data-i18n="target_rpm">Target engine RPM</span><span class="v mono" id="vTrpm">10000<small> rpm</small></span></div>
+        <input type="range" id="iTrpm" min="4000" max="16000" value="10000" step="100">
+      </div>
+
+      <div class="sl brk off" id="sl-ttrq">
+        <div class="row"><span class="name" data-i18n="target_trq">Target torque</span><span class="v mono" id="vTtrq">18<small> N·m</small></span></div>
+        <input type="range" id="iTtrq" min="0" max="40" value="18" step="1">
+      </div>
+
+      <div class="grp" id="grpSweep" style="opacity:.34;pointer-events:none">
+        <div class="gh"><span data-i18n="sweep_grp">Sweep — automated RPM ramp (power curve)</span></div>
+        <div class="note" style="margin:0 0 11px" data-i18n="sweep_hint">Values are ENGINE (crank) RPM. The reduction chain (i≈5) automatically keeps the stand shaft under its 3000 rpm flywheel limit.</div>
+        <div class="sl brk" id="sl-srate">
+          <div class="row"><span class="name" data-i18n="sweep_rate">Ramp rate</span><span class="v mono" id="vSrate">1500<small> rpm/s</small></span></div>
+          <input type="range" id="iSrate" min="250" max="4000" value="1500" step="50">
+        </div>
+        <div class="sl brk" id="sl-sstart">
+          <div class="row"><span class="name" data-i18n="sweep_start">Ramp start RPM</span><span class="v mono" id="vSstart">6000<small> rpm</small></span></div>
+          <input type="range" id="iSstart" min="4000" max="12000" value="6000" step="100">
+        </div>
+        <div class="sl brk" id="sl-send">
+          <div class="row"><span class="name" data-i18n="sweep_end">Ramp end RPM</span><span class="v mono" id="vSend">14500<small> rpm</small></span></div>
+          <input type="range" id="iSend" min="8000" max="16000" value="14500" step="100">
+        </div>
+      </div>
+
+      <div class="grp">
+        <div class="gh" data-i18n="limits_grp">Limits / protection</div>
+        <div class="sl lim" id="sl-tlim">
+          <div class="row"><span class="name" data-i18n="temp_limit">Retarder temp limit</span><span class="v mono" id="vTlim">160<small> °C</small></span></div>
+          <input type="range" id="iTlim" min="100" max="220" value="160" step="5">
+        </div>
+        <div class="sl lim" id="sl-rlim">
+          <div class="row"><span class="name" data-i18n="rpm_limit">Engine RPM redline</span><span class="v mono" id="vRlim">14000<small> rpm</small></span></div>
+          <input type="range" id="iRlim" min="10000" max="16000" value="14000" step="100">
+        </div>
+      </div>
+
+      <div class="btns">
+        <button id="bTare" data-i18n="tare">Tare the stand</button>
+        <button id="bRec" class="rec" data-i18n="record">Record</button>
+        <button id="bRun" class="run">Start</button>
+        <button id="bReset" data-i18n="reset">Reset</button>
+      </div>
+      <div class="testbtns"><button class="btests" id="bCanon" data-i18n="canon_btn" style="border-color:var(--amber);color:var(--amber);font-weight:700">🎛 Canonical test</button><button class="btests" id="bRepeat" data-i18n="repeat_btn">🔁 Repeat a run</button></div>
+      <div class="testbtns"><button class="btests" id="bTests" data-i18n="view_tests">View engine tests</button><button class="btests" id="bRules" data-i18n="rules_cfg">Rules configuration</button></div>
+      <div class="note" data-i18n="ctrl_note">Sliders send setpoints to the Pico W / Nano; the readouts are telemetry over WiFi. In this demo the values are simulated to validate the UI and control logic.</div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS & AI -->
+  <div class="card an">
+    <h2><span data-i18n="analytics">Analytics &amp; AI</span> · <span style="color:var(--dim);text-transform:none;letter-spacing:0" data-i18n="analytics_sub">deterministic rules engine + prediction + LLM debrief</span></h2>
+    <div class="angrid">
+      <div class="anbox">
+        <div class="h"><span data-i18n="an_predict">Prediction</span><span class="tag" data-i18n="an_model">model</span></div>
+        <div class="kv"><span data-i18n="an_peakpwr">Predicted peak power</span><b class="mono" id="anPeakPwr">— kW</b></div>
+        <div class="kv"><span data-i18n="an_peakpwr_rpm">at axle RPM</span><b class="mono" id="anPeakPwrRpm">—</b></div>
+        <div class="kv"><span data-i18n="an_peaktrq">Predicted peak torque</span><b class="mono" id="anPeakTrq">— N·m</b></div>
+        <div class="kv"><span data-i18n="an_atredline">Power at redline</span><b class="mono" id="anRedline">— kW</b></div>
+      </div>
+      <div class="anbox">
+        <div class="h"><span data-i18n="an_rules">Rules engine</span><span class="tag" data-i18n="an_deterministic">deterministic</span></div>
+        <ul class="recs" id="anRecs"><li class="info" data-i18n="an_norec">Run a pull to generate recommendations.</li></ul>
+      </div>
+      <div class="anbox">
+        <div class="h"><span data-i18n="an_debrief">LLM debrief</span><span class="tag" data-i18n="an_offline">human-in-loop</span></div>
+        <div class="kv" style="margin-bottom:9px"><span data-i18n="an_model_lbl">Model</span><b class="mono" id="anModel" style="color:var(--accent)">—</b></div>
+        <div class="debrief" id="anDebrief" data-i18n="an_debrief_idle">After a recorded run the assistant restates the deterministic analysis in plain language. It never changes the rules or invents numbers — a human reviews it before use.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Per-run AI assistant: the same scope-limited endpoint as the chat in "Rules" -->
+  <div class="card" style="margin-top:14px">
+    <h2><span data-i18n="dchat_title">AI assistant</span> · <span style="color:var(--dim);text-transform:none;letter-spacing:0" data-i18n="dchat_sub">karts, engines, racing and this stand</span></h2>
+    <div class="chatbox" style="margin-top:0">
+      <div class="chatrun" id="dchatRun" data-i18n="dchat_norun">Record a run to attach the conversation to it.</div>
+      <div class="chatlog" id="dchatLog"></div>
+      <div class="chatin">
+        <input id="dchatInput" data-i18n-ph="dchat_ph" placeholder="">
+        <button class="ai-btn" id="dchatSend" data-i18n="chat_send">Send</button>
+      </div>
+      <div class="chatacts">
+        <button class="iact" id="dchatSave" data-i18n="dchat_save">✔ Finish &amp; save chat</button>
+        <button class="iact" id="dchatDrop" data-i18n="dchat_drop">✕ Don't save</button>
+      </div>
+      <div class="chatscope" data-i18n="dchat_scope"></div>
+    </div>
+  </div>
+
+  <div class="note" style="text-align:center;margin-top:14px" data-i18n="footer">Kart engine dyno · cockpit demo</div>
+</div>
+
+<!-- INFO MODAL -->
+<div class="ov" id="infoModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <button class="close" onclick="document.getElementById('infoModal').classList.remove('open')">&times;</button>
+    <h2 data-i18n="info_title">Dynamometer stand — how it works</h2>
+    <div class="toc"><div class="toch" data-i18n="toc_title">Contents</div><a data-jump="sec-purpose" data-i18n="toc_purpose">1. Purpose</a><a data-jump="sec-impl" data-i18n="toc_impl">2. Implementation</a><a data-jump="sec-reads" data-i18n="toc_reads">3. Readouts</a><a data-jump="sec-modes" data-i18n="toc_modes">4. Control modes</a><a data-jump="sec-sliders" data-i18n="toc_sliders">5. Sliders</a><a data-jump="sec-buttons" data-i18n="toc_buttons">6. Buttons</a><a data-jump="sec-uc" data-i18n="toc_uc">7. Use cases</a></div>
+    <h3 id="sec-purpose" data-i18n="info_purpose_h">1. Purpose</h3>
+    <p data-i18n="info_intro"></p>
+    <h3 id="sec-impl" data-i18n="info_impl_h">2. Implementation</h3>
+    <p data-i18n="info_impl_mech"></p>
+    <p data-i18n="info_impl_elec"></p>
+    <p data-i18n="info_impl_sw"></p>
+    <p data-i18n="info_impl_sim"></p>
+    <h3 id="sec-reads" data-i18n="info_reads_h">Readouts</h3>
+    <ul>
+      <li data-i18n="info_read_1"></li>
+      <li data-i18n="info_read_2"></li>
+      <li data-i18n="info_read_3"></li>
+      <li data-i18n="info_read_4"></li>
+    </ul>
+    <h3 id="sec-modes" data-i18n="info_modes_h">Control modes</h3>
+    <ul>
+      <li data-i18n="info_mode_1"></li>
+      <li data-i18n="info_mode_2"></li>
+      <li data-i18n="info_mode_3"></li>
+      <li data-i18n="info_mode_4"></li>
+    </ul>
+    <h3 id="sec-sliders" data-i18n="info_sliders_h">Sliders</h3>
+    <ul>
+      <li data-i18n="info_sl_1"></li>
+      <li data-i18n="info_sl_2"></li>
+      <li data-i18n="info_sl_3"></li>
+      <li data-i18n="info_sl_4"></li>
+      <li data-i18n="info_sl_5"></li>
+    </ul>
+    <h3 id="sec-buttons" data-i18n="info_btns_h">Buttons</h3>
+    <ul>
+      <li data-i18n="info_btn_1"></li>
+      <li data-i18n="info_btn_2"></li>
+      <li data-i18n="info_btn_3"></li>
+      <li data-i18n="info_btn_4"></li>
+      <li data-i18n="info_btn_5"></li>
+    </ul>
+    <h3 id="sec-uc" data-i18n="info_uc_h">Use cases</h3>
+    <p data-i18n="info_uc"></p>
+  </div>
+</div>
+
+<div class="ov" id="engModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:440px">
+    <button class="close" onclick="document.getElementById('engModal').classList.remove('open')">&times;</button>
+    <h2 data-i18n="eng_add_title">Add engine</h2>
+    <div class="field"><label data-i18n="eng_serial">Serial number</label><input id="engSerial" placeholder="e.g. KZ-2024-017"></div>
+    <div class="field"><label data-i18n="eng_type">Class</label><select id="engType">
+      <option value="kz2">KZ2</option>
+      <option value="kz1">KZ1</option>
+      <option value="ok">OK</option>
+      <option value="ok_junior">OK-Junior</option>
+      <option value="ok_n">OK-N</option>
+      <option value="senior_max">Rotax Senior MAX</option>
+      <option value="junior_max">Rotax Junior MAX</option>
+      <option value="micro_max">Rotax Micro MAX</option>
+      <option value="dd2">Rotax DD2</option>
+    </select></div>
+    <button class="primary" id="engConfirm" data-i18n="eng_confirm">Confirm</button>
+  </div>
+</div>
+<div class="ov" id="testsModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:980px">
+    <button class="close" onclick="document.getElementById('testsModal').classList.remove('open')">&times;</button>
+    <div class="thead"><h2 style="margin:0" data-i18n="tests_title">Engine tests</h2><div class="emeta" id="testsMeta">—</div></div>
+    <div class="tests-toolbar">
+      <label><input type="checkbox" id="testsAll"> <span data-i18n="select_all">Select all</span></label>
+      <button class="danger-sm" id="delSelected"><span data-i18n="del_selected">Delete selected</span> (<span id="selCount">0</span>)</button>
+      <button class="ghost-sm" id="openTrash">🗑 <span data-i18n="trash_btn">Trash</span></button>
+    </div>
+    <div class="ttbl-wrap"><table class="ttbl">
+      <thead><tr><th style="width:26px"></th><th data-i18n="col_num">#</th><th data-i18n="col_dt">Date / time</th><th data-i18n="col_peak">Peak</th><th data-i18n="col_score">Condition</th><th data-i18n="col_actions">Actions</th></tr></thead>
+      <tbody id="testsBody"></tbody>
+    </table></div>
+    <canvas class="runchart" id="runChart" width="780" height="200"></canvas>
+    <div id="runSegTable" class="segwrap"></div>
+  </div>
+</div>
+<div class="ov" id="repeatModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:620px">
+    <button class="close" onclick="document.getElementById('repeatModal').classList.remove('open')">&times;</button>
+    <h2 style="margin:0 0 4px" data-i18n="repeat_title2">Repeat a run</h2>
+    <p class="lp2" style="margin:0 0 12px" data-i18n="repeat_hint">Pick a stored run — the stand re-runs its exact setpoint timeline, so the result is directly comparable (e.g. the same engine at season start vs end).</p>
+    <div class="ttbl-wrap" style="max-height:46vh"><table class="ttbl">
+      <thead><tr><th data-i18n="col_num">#</th><th data-i18n="col_dt">Date / time</th><th data-i18n="col_peak">Peak</th><th data-i18n="col_score">Condition</th><th></th></tr></thead>
+      <tbody id="repeatBody"></tbody>
+    </table></div>
+    <div id="repeatConfirm" style="display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div id="repeatConfirmText" style="margin-bottom:10px;line-height:1.5"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="ghost" id="repeatCancel" data-i18n="del_cancel">Cancel</button>
+        <button class="primary" id="repeatGo" data-i18n="repeat_go">Repeat run</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="wifiModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:440px">
+    <button class="close" onclick="document.getElementById('wifiModal').classList.remove('open')">&times;</button>
+    <h2 data-i18n="wifi_title">Connect Pico W to WiFi</h2>
+    <p data-i18n="wifi_hint" style="margin-top:0">Enter the WiFi network for the Pico W DAQ node. On success the stand comes online over MQTT.</p>
+    <div class="field"><label data-i18n="wifi_ssid">Network (SSID)</label><input id="wifiSsid" placeholder="SSID"></div>
+    <div class="field"><label data-i18n="wifi_pass">Password</label><input id="wifiPass" type="password" placeholder="WiFi password"></div>
+    <div id="wifiStatus" style="font-size:12px;min-height:17px;margin-bottom:12px"></div>
+    <button class="primary" id="wifiConnect" data-i18n="wifi_connect">Connect</button>
+  </div>
+</div>
+<div class="ov" id="deniedModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:440px;text-align:center">
+    <button class="close" onclick="document.getElementById('deniedModal').classList.remove('open')">&times;</button>
+    <div style="font-size:38px;margin:6px 0 6px">🔒</div>
+    <h2 data-i18n="denied_title" style="margin:0 0 10px">Permission denied</h2>
+    <p data-i18n="denied_msg" style="margin:0">Observer role is read-only.</p>
+  </div>
+</div>
+<div class="ov" id="busyObsModal" onclick="if(event.target===this &amp;&amp; Date.now()-(this._openedAt||0)>800)this.classList.remove('open')">
+  <div class="modal" style="max-width:470px;text-align:center">
+    <button class="close" onclick="document.getElementById('busyObsModal').classList.remove('open')">&times;</button>
+    <div style="font-size:38px;margin:6px 0 6px">👁️</div>
+    <h2 data-i18n="busyobs_title" style="margin:0 0 10px">Signed in as observer</h2>
+    <p id="busyObsMsg" style="margin:0 0 16px;line-height:1.5"></p>
+    <button class="primary" style="padding:10px 20px" onclick="location.reload()" data-i18n="busyobs_reload">Reload</button>
+  </div>
+</div>
+<div class="ov" id="standFreeModal" onclick="if(event.target===this &amp;&amp; Date.now()-(this._openedAt||0)>800)this.classList.remove('open')">
+  <div class="modal" style="max-width:460px;text-align:center">
+    <button class="close" onclick="document.getElementById('standFreeModal').classList.remove('open')">&times;</button>
+    <div style="font-size:38px;margin:6px 0 6px">✅</div>
+    <h2 data-i18n="standfree_title" style="margin:0 0 10px">Stand is free</h2>
+    <p data-i18n="standfree_msg" style="margin:0 0 16px;line-height:1.5">The stand is free now — reload to sign in as the tester.</p>
+    <button class="primary" style="padding:10px 20px" onclick="location.reload()" data-i18n="busyobs_reload">Reload</button>
+  </div>
+</div>
+<div class="ov" id="delEngModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <button class="close" onclick="document.getElementById('delEngModal').classList.remove('open')">&times;</button>
+    <div style="font-size:32px;margin:4px 0 6px">🗑️</div>
+    <h2 data-i18n="del_title" style="margin:0 0 8px">Delete engine?</h2>
+    <p data-i18n="eng_del_confirm" style="margin:0 0 6px">Delete this engine and all its tests?</p>
+    <div id="delEngName" style="font-weight:700;margin:0 0 18px;color:var(--accent)"></div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="ghost" id="delEngCancel" data-i18n="del_cancel">Cancel</button>
+      <button class="danger" id="delEngOk" data-i18n="del_ok">Delete</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="runAnalyticsModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal an-modal" style="max-width:640px">
+    <button class="close" onclick="document.getElementById('runAnalyticsModal').classList.remove('open')">&times;</button>
+    <h2 data-i18n="ra_title">Analytics &amp; AI</h2>
+    <div style="display:flex;justify-content:flex-end;margin:-6px 0 8px">
+      <button class="iact" id="raPdf" data-i18n="ra_pdf">📄 Save as PDF</button>
+    </div>
+    <div class="kv2"><span data-i18n="col_score">Condition</span><span class="score" id="raScore">—</span></div>
+    <h3 data-i18n="an_predict">Prediction</h3><div id="raPred"></div>
+    <div id="raSegWrap" style="display:none"><h3 data-i18n="seg_title">Canonical test — by phase</h3><div class="ttbl-wrap"><table class="ttbl" id="raSegTbl"></table></div></div>
+    <h3 data-i18n="an_rules">Rules engine</h3><ul class="recs" id="raRecs"></ul>
+    <h3 style="display:flex;align-items:center;gap:8px"><span data-i18n="an_debrief">LLM debrief</span><button class="iact" id="raTranslate" data-i18n="translate_mine" style="font-size:11px;padding:3px 9px;font-weight:400">In English</button></h3><div class="debrief" id="raDebrief">—</div>
+    <div id="raChatWrap" style="display:none"><h3 data-i18n="ra_chat">Assistant chat</h3><div class="rachat" id="raChat"></div></div>
+  </div>
+</div>
+<div class="ov" id="pdfModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:820px">
+    <div class="pdfbar">
+      <button class="iact" id="pdfSave" title="Save PDF">⬇ <span data-i18n="pdf_save">Save</span></button>
+      <button class="iact" onclick="document.getElementById('pdfModal').classList.remove('open')" title="Close">✕ <span data-i18n="pdf_close">Close</span></button>
+    </div>
+    <iframe id="pdfFrame" title="report"></iframe>
+  </div>
+</div>
+<div class="ov" id="rulesModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:820px">
+    <button class="close" onclick="document.getElementById('rulesModal').classList.remove('open')">&times;</button>
+    <h2 data-i18n="rules_cfg">Rules configuration</h2>
+    <p class="dim" style="font-size:12.5px;margin-top:0" data-i18n="rules_hint">Each rule is a condition on a run metric plus a recommendation. Matching rules drive the assessment. The AI assistant helps phrase the recommendation; the chat answers technical questions.</p>
+    <div id="rulesList"></div>
+    <div class="ruleform">
+      <div id="ruleFormTitle" style="font-weight:700;margin-bottom:10px" data-i18n="rule_new">New rule</div>
+      <label data-i18n="rule_name">Name</label><input id="ruleName" maxlength="80">
+      <div class="rf-grid" style="margin-top:8px">
+        <div><label data-i18n="rule_metric">Metric</label><select id="ruleMetric"><option value="peak_pwr">peak_pwr</option><option value="peak_rpm">peak_rpm</option><option value="peak_trq">peak_trq</option><option value="max_temp">max_temp</option><option value="power">power</option><option value="torque">torque</option><option value="thermal">thermal</option><option value="overall">overall</option><option value="seg_low_trq">seg_low_trq</option><option value="seg_top_pwr">seg_top_pwr</option><option value="seg_heat">seg_heat</option></select></div>
+        <div><label data-i18n="rule_op">Op</label><select id="ruleOp"><option value="lt">&lt;</option><option value="lte">&le;</option><option value="gt">&gt;</option><option value="gte">&ge;</option><option value="eq">=</option></select></div>
+        <div><label data-i18n="rule_thr">Threshold</label><input id="ruleThr" type="number" step="any" value="0"></div>
+        <div><label data-i18n="rule_sev">Severity</label><select id="ruleSev"><option value="info">info</option><option value="ok">ok</option><option value="warn">warn</option><option value="crit">crit</option></select></div>
+        <div><label data-i18n="rule_rank">Rank</label><input id="ruleRank" type="number" value="5"></div>
+      </div>
+      <label style="margin-top:8px" data-i18n="rule_rec">Recommendation text</label><textarea id="ruleRec"></textarea>
+      <div class="ai-row">
+        <input id="ruleAIInstr" placeholder="" data-i18n-ph="rule_ai_instr" style="flex:1;min-width:160px;padding:9px;border-radius:7px;border:1px solid var(--line);background:#121a2b;color:var(--fg);font-size:12px">
+        <button class="ai-btn" id="ruleAI" data-i18n="rule_ai">✨ AI assistant</button>
+        <span class="ai-status" id="ruleAIStatus"></span>
+      </div>
+      <div class="rf-btns">
+        <button class="primary" id="ruleSave" data-i18n="rule_save">Save rule</button>
+        <button class="ghost" id="ruleNew" data-i18n="rule_reset">New / clear</button>
+      </div>
+    </div>
+    <div class="chatbox">
+      <div style="padding:10px 12px 0;font-weight:700;font-size:13px" data-i18n="chat_title">Technical assistant</div>
+      <div class="chatlog" id="chatLog"></div>
+      <div class="chatin"><input id="chatInput" data-i18n-ph="chat_ph" placeholder=""><button class="ai-btn" id="chatSend" data-i18n="chat_send">Send</button></div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="delRunsModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <button class="close" onclick="document.getElementById('delRunsModal').classList.remove('open')">&times;</button>
+    <div style="font-size:32px;margin:4px 0 6px">🗑️</div>
+    <h2 data-i18n="del_runs_title" style="margin:0 0 8px">Delete selected tests?</h2>
+    <p style="margin:0 0 18px"><span data-i18n="del_runs_msg">These runs move to the Trash — you can restore them later:</span> <b id="delRunsCount">0</b></p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="ghost" onclick="document.getElementById('delRunsModal').classList.remove('open')" data-i18n="del_cancel">Cancel</button>
+      <button class="danger" id="delRunsOk" data-i18n="del_ok">Delete</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="trashModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:640px">
+    <button class="close" onclick="document.getElementById('trashModal').classList.remove('open')">&times;</button>
+    <div class="thead"><h2 style="margin:0" data-i18n="trash_title">Trash</h2><div class="emeta" data-i18n="trash_hint">Deleted runs are kept here. Restore a run to the list, or delete it from the database permanently.</div></div>
+    <div class="ttbl-wrap"><table class="ttbl">
+      <thead><tr><th data-i18n="col_num">#</th><th data-i18n="col_dt">Date / time</th><th data-i18n="col_peak">Peak</th><th data-i18n="col_score">Condition</th><th data-i18n="col_actions">Actions</th></tr></thead>
+      <tbody id="trashBody"></tbody>
+    </table></div>
+    <p id="trashEmpty" data-i18n="trash_empty" style="text-align:center;color:var(--dim);padding:18px 0;display:none">The Trash is empty.</p>
+  </div>
+</div>
+<div class="ov" id="purgeModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <button class="close" onclick="document.getElementById('purgeModal').classList.remove('open')">&times;</button>
+    <div style="font-size:32px;margin:4px 0 6px">⚠️</div>
+    <h2 data-i18n="purge_title" style="margin:0 0 8px">Delete permanently?</h2>
+    <p style="margin:0 0 18px" data-i18n="purge_msg">This run will be removed from the database for good. This cannot be undone.</p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="ghost" onclick="document.getElementById('purgeModal').classList.remove('open')" data-i18n="del_cancel">Cancel</button>
+      <button class="danger" id="purgeOk" data-i18n="purge_ok">Delete forever</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="canonModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:460px;text-align:center">
+    <button class="close" onclick="document.getElementById('canonModal').classList.remove('open')">&times;</button>
+    <div style="font-size:32px;margin:4px 0 6px">🎛</div>
+    <h2 data-i18n="canon_title" style="margin:0 0 8px">Run a canonical test</h2>
+    <div class="seg" id="canonTplSeg" style="margin:0 0 12px">
+      <button data-tpl="full" data-i18n="tpl_full">Full</button>
+      <button data-tpl="short" data-i18n="tpl_short">Short</button>
+      <button data-tpl="sweep" data-i18n="tpl_sweep">Sweep</button>
+    </div>
+    <p id="canonText" style="margin:0 0 10px"></p>
+    <p data-i18n="canon_hint" style="margin:0 0 18px;color:var(--dim);font-size:13px">A fixed multi-regime program for this engine's class (warm-up, constant-rpm and constant-torque steps, full sweep, transients, sustained load). Identical for every engine of the class, so results compare directly — the engine against itself over time and against the team's others.</p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="ghost" onclick="document.getElementById('canonModal').classList.remove('open')" data-i18n="del_cancel">Cancel</button>
+      <button class="danger" id="canonGo" data-i18n="canon_go" style="background:#7a5a1d;border-color:#b2853c">Start test</button>
+    </div>
+  </div>
+</div>
+<div class="ov" id="compareModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:760px">
+    <button class="close" onclick="document.getElementById('compareModal').classList.remove('open')">&times;</button>
+    <div class="thead"><h2 style="margin:0" data-i18n="cmp_title">Compare engines</h2><div class="emeta" data-i18n="cmp_hint">Latest canonical-test result per engine — pick the best candidate. Compare within the same class; the trend arrow is vs the engine's previous canonical run.</div></div>
+    <div class="tests-toolbar" style="justify-content:flex-start;gap:16px">
+      <label><span data-i18n="cmp_tpl">Test</span>: <select id="cmpTpl" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 8px">
+        <option value="full" data-i18n="tpl_full">Full</option>
+        <option value="short" data-i18n="tpl_short">Short</option>
+        <option value="sweep" data-i18n="tpl_sweep">Sweep</option>
+      </select></label>
+      <label>⚖ <select id="cmpMetric" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 8px">
+        <option value="pwr" data-i18n="cmp_by_pwr">by peak power</option>
+        <option value="score" data-i18n="cmp_by_score">by condition score</option>
+      </select></label>
+    </div>
+    <div class="ttbl-wrap"><table class="ttbl">
+      <thead><tr><th></th><th data-i18n="cmp_engine">Engine</th><th data-i18n="eng_type">Class</th><th data-i18n="cmp_when">Last canonical</th><th data-i18n="cmp_pwr">Peak power</th><th data-i18n="col_score">Condition</th><th data-i18n="cmp_trend">Trend</th></tr></thead>
+      <tbody id="compareBody"></tbody>
+    </table></div>
+    <p id="compareEmpty" data-i18n="cmp_empty" style="text-align:center;color:var(--dim);padding:18px 0;display:none">No engines have a canonical-test run yet. Run the canonical test on each engine to compare them.</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js" integrity="sha512-nlrGqnXyDyswl/oRH13cQUfr7ZsQs0XxVAZP0Ygs1hzJcq0PiBgTzqnI3YSEFosXOPznrul6lDYcwVvc7gX0UA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+
+  /* ---------------- i18n ---------------- */
+  const T={
+    en:{
+      title:"Dynamometer Stand", subtitle:"kart engine dyno · stand shaft",
+      st_active:"Active", st_running:"Running", st_estop:"EMERGENCY STOP", estop:"EMERGENCY STOP",
+      tester_lost:"You've been switched to Observer — another technician took over the stand, or your session timed out. When the stand is free, press Reload to take control back.",
+      busyobs_title:"You're in as Observer", busyobs_reload:"Reload",
+      busyobs_msg:"The stand is busy — tester {by} is connected, and only one tester works at a time. You have read-only access. When the session ends, press Reload to take over as the tester.",
+      busy_409:"A test technician ({by}) is already connected — only one at a time. Sign in as Observer to watch, or try again later.",
+      standfree_title:"Stand is free", standfree_msg:"The stand is free now — reload the page to sign in as the tester.",
+      fault_msg:"E-STOP engaged. Throttle and brake released. Press RESET to continue.",
+      overtemp_msg:"Retarder over temperature — brake load automatically limited.",
+      telemetry:"Telemetry", axle_speed:"Engine speed", torque:"Engine-shaft torque", torque_sub:"reaction, referred to the engine shaft",
+      power:"Engine-shaft power", retarder_temp:"Retarder temp", temp_norm:"nominal", temp_high:"high", temp_over:"over limit — cutback",
+      brake_cur:"Brake current (load)", throttle:"Throttle",
+      curve_note:"<span style='color:var(--teal)'>Power</span> (kW) · <span style='color:var(--amber)'>torque</span> (N·m) vs time.", xtime:"time, s",
+      load_control:"Load control",
+      mode_manual:"Manual load", mode_rpm:"Hold RPM", mode_trq:"Hold torque", mode_sweep:"Sweep",
+      throttle_full:"Throttle (engine)", brake_load:"Brake load (retarder current)",
+      target_rpm:"Target engine RPM", target_trq:"Target torque",
+      sweep_grp:"Sweep — automated ENGINE-RPM ramp (plots the power curve)", sweep_hint:"Values are ENGINE (crank) RPM. The reduction chain (i≈5) keeps the stand shaft under its 3000 rpm flywheel limit automatically.", sweep_rate:"Ramp rate (engine RPM/s)",
+      sweep_start:"Ramp start — engine RPM", sweep_end:"Ramp end — engine RPM",
+      limits_grp:"Limits / protection", temp_limit:"Retarder temp limit", rpm_limit:"Engine RPM redline",
+      tare:"Tare the stand", tare_done:"Stand tared ✓", record:"Record", start:"Start", stop:"Stop", reset:"Reset",
+      ctrl_note:"Sliders send setpoints to the Pico W / Nano; the readouts are telemetry over WiFi. In this demo the values are simulated to validate the UI and control logic.",
+      analytics:"Analytics & AI", analytics_sub:"deterministic rules engine + prediction + LLM debrief",
+      an_predict:"Prediction", an_model:"model", an_peakpwr:"Predicted peak power", an_peakpwr_rpm:"at engine RPM",
+      an_peaktrq:"Predicted peak torque", an_atredline:"Power at redline",
+      an_rules:"Rules engine", an_deterministic:"deterministic", an_norec:"Run a pull to generate recommendations.",
+      an_debrief:"LLM debrief", an_offline:"human-in-loop", an_model_lbl:"Model",
+      fact_tgt:"factory target", x_crank:"crank rpm", seg_mode:"mode", crank_hint:"The curve builds as rpm sweeps the range — use Sweep, or vary load/throttle.", ai_off:"off — deterministic summary",
+      seg_legend:"Marks (▲) on the time axis show where a setpoint changed. THR — throttle %, LOAD — brake load %, nTGT — target shaft rpm, MTGT — target torque N·m, SWr — sweep rate rpm/s, SW0/SW1 — sweep start/end rpm, Tlim — temperature limit °C, nLIM — rpm limit. A dash (—) means the parameter is not used in that mode.",
+      crank_note:"Crank <span style='color:var(--teal)'>power</span> &amp; <span style='color:var(--amber)'>torque</span> vs RPM. Dashed — factory class target; solid — this run.",
+      an_debrief_idle:"After a recorded run the assistant restates the deterministic analysis in plain language. It never changes the rules or invents numbers — a human reviews it before use.",
+      footer:"Kart engine dyno · cockpit demo", engine:"Engine", eng_add:"+ Add engine", eng_add_title:"Add engine", eng_serial:"Serial number", eng_type:"Class", eng_confirm:"Confirm", eng_none:"No engines yet", eng_del_confirm:"Delete this engine and all its tests?", del_title:"Delete engine?", del_cancel:"Cancel", del_ok:"Delete", eng_need_serial:"Enter a serial number", eng_added:"Engine added", eng_added_on:"added", need_engine:"Select an engine first (header)", run_saved:"Run saved to the database", view_tests:"View engine tests", tests_title:"Engine tests", no_runs:"No recorded tests yet. Record a run to store it.", col_num:"#", col_dt:"Date / time", col_peak:"Peak", col_score:"Condition", score_hint:"0–100 vs the factory class figure — a rough reference (100 = at the factory figure); the primary signal is the trend vs the engine\u2019s own runs", col_note:"Assessment (rules engine)", col_rec:"Recommendations (fix / tune)", col_chart:"Chart", rules_cfg:"Rules configuration", col_actions:"Actions", select_all:"Select all", del_selected:"Delete selected", sel_none:"Select at least one test.", runs_deleted:"Selected tests deleted", ra_title:"Analytics & AI", an_debrief_saving:"Generating AI debrief — a few seconds…", an_debrief_err:"Could not generate the debrief (server unavailable).", an_debrief_none:"No debrief for this run.", settings_reset:"Test settings reset to zero", rules_hint:"Each rule is a condition on a run metric plus a recommendation. Matching rules drive the assessment. The AI assistant helps phrase the text; the chat answers technical questions.", rule_new:"New rule", rule_edit:"Edit rule", rule_name:"Name", rule_metric:"Metric", rule_op:"Operator", rule_thr:"Threshold", rule_sev:"Severity", rule_rank:"Rank", rule_rec:"Recommendation text", rule_ai:"✨ AI assistant", rule_ai_instr:"Instruction for the AI (optional)", rule_ai_need:"Write a draft or an instruction first.", rule_save:"Save rule", rule_reset:"New / clear", rule_need:"Name and recommendation are required.", rule_saved:"Rule saved", rule_deleted:"Rule deleted", rule_off:"disabled", chat_title:"Technical assistant", chat_ph:"Ask about mechanics, electronics, software, the stand…", chat_send:"Send", dchat_title:"AI assistant", dchat_sub:"karts, engines, racing and this stand", dchat_ph:"Karts, engines, setup, regulations, the stand, this run…", dchat_save:"✔ Finish & save chat", dchat_drop:"✕ Don't save", dchat_norun:"Record a run — the conversation is attached to it.", dchat_run:"Chat is attached to run {R}", dchat_saved:"Chat saved to the run (see Analytics & AI)", dchat_dropped:"Chat discarded", dchat_empty:"The chat is empty.", dchat_err:"Could not save the chat.", ra_chat:"Assistant chat", ra_pdf:"📄 Save as PDF", translate_mine:"In English", trash_btn:"Trash", trash_title:"Trash", trash_hint:"Deleted runs are kept here. Restore a run to the list, or delete it from the database permanently.", trash_empty:"The Trash is empty.", trash_restore:"Restore", trash_purge:"Delete forever", trash_restored:"Run restored", trash_purged:"Run deleted permanently", purge_title:"Delete permanently?", purge_msg:"This run will be removed from the database for good. This cannot be undone.", purge_ok:"Delete forever", canon_btn:"🎛 Canonical test", canon_title:"Run the canonical test?", canon_confirm:"Class {cls} · about {min} min · {ph} phases. The stand runs the fixed program from a cold start and records it.", canon_go:"Start test", canon_hint:"A fixed multi-regime program for this engine's class (warm-up, constant-rpm and constant-torque steps, full sweep, transients, sustained load). Identical for every engine of the class, so results compare directly — the engine against itself over time and against the team's others.", canon_label:"Canonical test", canon_none:"No canonical profile for this engine's class.", tpl_full:"Full", tpl_short:"Short", tpl_sweep:"Sweep", cmp_tpl:"Test", seg_title:"Canonical test — by phase", seg_phase:"Phase", seg_pwr:"kW pk/avg", seg_trq:"N·m pk/avg", seg_rpm:"avg RPM", seg_temp:"max °C", ph_warmup:"Warm-up", ph_rpm:"Hold RPM", ph_trq:"Hold torque", ph_sweep:"Sweep", ph_transient:"Transients", ph_sustain:"Sustained load", ph_cooldown:"Cool-down", cmp_btn:"⚖ Compare engines", cmp_title:"Compare engines", cmp_hint:"Latest canonical-test result per engine — pick the best candidate. Compare within the same class; the trend arrow is vs the engine's previous canonical run.", cmp_by_pwr:"by peak power", cmp_by_score:"by condition score", cmp_engine:"Engine", cmp_when:"Last canonical", cmp_pwr:"Peak power", cmp_trend:"Trend", cmp_empty:"No engines have a canonical-test run yet. Run the canonical test on each engine to compare them.",
+      replay_title:"Repeat this run (same inputs)", replay_none:"This run has no saved input timeline to repeat.", replay_done:"Repeat finished — the new run is saved.", replay_run:"Repeating run {n} — the same setpoint timeline…",
+      repeat_btn:"🔁 Repeat a run", repeat_title2:"Repeat a run", repeat_go:"Repeat run", repeat_hint:"Pick a stored run — the stand re-runs its exact setpoint timeline, so the result is directly comparable (e.g. the same engine at season start vs end).", repeat_confirm:"Repeat run {n} from {dt}, peak {pwr}? The stand will run the same setpoint timeline.", dchat_more:"more messages (see the dashboard)", pdf_title:"ROTAX Dynamometer — Run Report", pdf_dur:"Duration", dchat_scope:"<b>Scope:</b> kart engines — mechanics, ignition and electrics, carburettor and jetting, gearing, diagnostics, maintenance, fuels and lubricants · chassis and running gear — setup, tyres, track and weather · dynamometer stand — hardware, firmware, control modes, telemetry, calibration, run analysis · measurement fundamentals — ICE theory, sensors, uncertainty, units · bench safety. Regulation figures are given as principles and must be checked against the current class document.", ai_thinking:"Thinking…", ai_done:"Updated by AI", ai_unavail:"AI assistant is not enabled on this demo.", del_runs_title:"Delete selected tests?", del_runs_msg:"These runs will be removed from the list and the database:", pdf_save:"Save", pdf_close:"Close", wifi_title:"Connect Pico W to WiFi", wifi_hint:"Enter the WiFi network for the Pico W DAQ node. On success the stand comes online over MQTT.", wifi_ssid:"Network (SSID)", wifi_pass:"Password", wifi_connect:"Connect", wifi_connecting:"Connecting…", wifi_err_ssid:"Enter the network name (SSID).", wifi_err_short:"WiFi password must be at least 8 characters.", wifi_ok:"Pico W connected — telemetry over WiFi", wifi_not_connected:"Pico W · WiFi", denied_title:"Permission denied", denied_msg:"Observer role is read-only. You can view engine test runs and download results, but only a test technician can operate the stand, manage engines or change data. Sign in as a test technician for full access.", toc_title:"Contents", toc_purpose:"1. Purpose", toc_impl:"2. Implementation", toc_reads:"3. Readouts", toc_modes:"4. Control modes", toc_sliders:"5. Sliders", toc_buttons:"6. Buttons", toc_uc:"7. Use cases", info_purpose_h:"1. Purpose", info_impl_h:"2. Implementation", info_impl_mech:"<b>Mechanics.</b> The engine is mounted on a height-adjustable carriage and drives the stand shaft through a reduction chain (swappable sprockets, ratio i≈4.5–5), so the shaft turns at engine rpm ÷ i. The stand shaft carries the measurement core: a flywheel, a 60-2 trigger wheel and a controllable inline retarder (Telma AF30-35 eddy-current brake) that applies the load; torque is taken off the retarder's reaction lever (lever down, pin under the axis, horizontal link rod-end — load cell — rod-end), M = F·L + I·α with L = 300 mm; a thermocouple reads the retarder temperature. There is no hub and no kart axle — it is an engine bench. Crank torque is derived with a <b>fixed η = 0.95</b> (M_eng = M_shaft / (i·η)) — a rough class reference; since comparison is relative, the constant cancels. An inline TorqSense RWT420 (2nd channel) is an <b>option</b> for one-off arbitration, not routine. Power = torque × angular speed.", info_impl_elec:"<b>Electronics.</b> A Raspberry Pi Pico W is the data-acquisition and actuator node: it reads the load cell (HX711), the thermocouple (MAX31855) and the 60-2 shaft speed (hardware PIO period capture), plus the second channel — engine torque from the inline sensor and engine rpm — and drives the throttle servo, the retarder current and ignition. An Arduino Nano acts as a hardware-in-the-loop emulator for bench testing without a running engine. Link to the host — WiFi/MQTT (or USB serial).", info_impl_sw:"<b>Software.</b> The host runtime ingests telemetry, applies setpoints (manual load / hold RPM / hold torque / sweep) and stores every run. Shaft readings are referred to the crank with a <b>fixed η = 0.95</b> — a rough class reference; since the comparison is relative, the constant cancels out. The core scenario is a fixed multi-mode <b>canonical test</b> (Full / Short / Sweep templates): every engine of a class runs the same program, so results are directly comparable — an engine against itself over time and against others. Each phase yields deterministic metrics, and the rules engine turns them into <b>templated recommendations</b> (AI is barely needed); optionally, AI writes a plain-language debrief — outside the real-time loop, with human review. Only an authorised test technician can control the stand and change data. The web console sends setpoints and displays telemetry.", info_impl_sim:"<b>Simulation vs real mode — signal-source independence.</b> The software is deliberately independent of the signal source: the same interface and control logic work whether the data comes from the real stand (live Pico telemetry) or from a simulator / HIL emulator. In this public demo the values are simulated in the browser to exercise the UI and logic end-to-end; on the real bench the identical software consumes live signals. Nothing in the interface changes between the two.",
+      conn_wifi_off:"WiFi disconnected", conn_mqtt:"MQTT connected", conn_pico:"Pico W · WiFi",
+      conn_stand:"Workbench", conn_stand_on:"Workbench · online", conn_stand_off:"Workbench · offline", conn_stand_sim:"Workbench · simulation",
+      // recs
+      rec_temp_over:"Retarder over temp limit — reduce load or improve cooling.",
+      rec_temp_high:"Retarder temperature climbing — watch cooling.",
+      rec_redline:"Near engine RPM redline — protection is active.",
+      rec_peak:"Peak power {P} kW at {R} rpm — use this band as the baseline.",
+      rec_torque:"Peak torque {Tq} N·m — compare after jetting or gearing changes.",
+      rec_repeat:"Curve is smooth and repeatable — good pull.",
+      rec_notare:"Stand not tared — run Stand tare before recording for accurate torque.",
+      debrief_run:"Recorded pull: peak {P} kW at {R} rpm, peak torque {Tq} N·m, max retarder {Temp} °C. The power band is usable around {R} rpm; keep an eye on retarder temperature on longer pulls.",
+      // info modal
+      info_title:"Dynamometer stand — documentation",
+      info_intro:"This is an <b>engine dynamometer stand</b> for karting engines (ROTAX 125, KZ/OK). The engine drives the stand shaft through a reduction chain; the stand measures crank power and torque and, above all, lets the team <b>compare an engine against itself over time</b> (wear, tuning) and <b>against other engines in the fleet</b> (picking the best candidate) on a fixed, repeatable <b>canonical test</b>. The factory class target is only a rough reference (η is fixed). Each engine keeps a run history with a condition score, per-segment metrics and rule-based recommendations.",
+      info_reads_h:"3. Readouts",
+      info_read_1:"<b>Engine speed</b> — crank RPM (2nd channel). The sub-line shows the stand-shaft RPM (60-2 wheel); shaft = engine ÷ chain ratio i.",
+      info_read_2:"<b>Torque</b> — reaction torque from the lever load cell (N·m).",
+      info_read_3:"<b>Power</b> — computed torque × angular speed (kW, and hp in the sub-line).",
+      info_read_4:"<b>Retarder temp</b> — brake body temperature (thermocouple); protects against overheating.",
+      info_modes_h:"4. Control modes",
+      info_mode_1:"<b>Manual brake</b> — you set the retarder current directly.",
+      info_mode_2:"<b>Hold RPM</b> — closed loop holds a target engine RPM.",
+      info_mode_3:"<b>Hold torque</b> — closed loop holds a target torque.",
+      info_mode_4:"<b>Sweep</b> — automatically ramps RPM from start to end at a set rate to plot a full power/torque curve.",
+      info_sliders_h:"5. Sliders",
+      info_sl_1:"<b>Throttle</b> — engine throttle command (0–100%).",
+      info_sl_2:"<b>Brake load</b> — retarder current, i.e. how hard the brake loads the engine.",
+      info_sl_3:"<b>Target engine RPM / torque</b> — setpoints for the Hold modes.",
+      info_sl_4:"<b>Sweep — ramp rate / start / end</b> — how fast the RPM ramps (rpm/s) and the start and end RPM of the automated pull.",
+      info_sl_5:"<b>Limits</b> — retarder temperature cutback and the engine RPM redline. The stand shaft is auto-limited to 3000 rpm (flywheel) via the reduction chain.",
+      info_btns_h:"6. Buttons",
+      info_btn_1:"<b>Tare the stand</b> — zero the torque load cell before a run (removes offset).",
+      info_btn_2:"<b>Record</b> — capture the pull as a curve overlaid on the chart.",
+      info_btn_3:"<b>Start / Stop</b> — arm / disarm the active mode.",
+      info_btn_4:"<b>Reset</b> — clear an E-STOP fault.",
+      info_btn_5:"<b>E-STOP</b> — immediately release throttle and brake.",
+      info_uc_h:"7. Use cases",
+      info_uc:"<b>Run the canonical test.</b> Add an engine (with its class) in the header, Tare the stand, press <b>🎛 Canonical test</b> and pick a template — Full (~5.5 min, all modes), Short (~2 min) or Sweep (~1 min). The stand runs the fixed program on its own (warm-up → RPM steps → torque steps → sweep → transients → sustained load); manual control is locked so the test stays comparable, and the Start button becomes Stop for an early abort.<br><br><b>Track wear / tuning over time.</b> Open <b>View engine tests</b>: every run has a 0–100 score, a per-phase table and rule-based recommendations (what to check / fix / tune). <b>🔁 Repeat a run</b> reproduces a stored test exactly — a direct before/after.<br><br><b>Pick the best candidate.</b> <b>⚖ Compare engines</b> ranks the fleet by the latest run of the same template — the leader is marked 🏆, with a trend arrow against that engine's previous run."
+    },
+  };
+  // English-only UI. `lang` is still sent to the API (debrief/chat/translate requests).
+  const lang = 'en';
+  function tr(k){ return T.en[k]!=null ? T.en[k] : k; }
+  // The stand-link pill keeps its status as a label key so applyLang() re-renders it.
+  function setConnTxt(k){ const el=$('connTxt'); el.dataset.i18n=k; el.textContent=tr(k); }
+  function applyLang(){
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML = tr(el.dataset.i18n); });
+    // dynamic bits
+    refreshDynamicLabels();
+  }
+  $('btnInfo').onclick=()=>$('infoModal').classList.add('open');
+  document.querySelectorAll('#infoModal [data-jump]').forEach(a=>a.addEventListener('click',()=>{const el=document.getElementById(a.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
+  let wifiOn=false;
+  $('connPill').onclick=()=>{ if(wifiOn)return; $('wifiStatus').textContent=''; $('wifiModal').classList.add('open'); setTimeout(()=>$('wifiSsid').focus(),50); };
+  $('wifiConnect').onclick=()=>{
+    const ssid=$('wifiSsid').value.trim(), pw=$('wifiPass').value, st=$('wifiStatus');
+    if(!ssid){st.style.color='var(--red)';st.textContent=tr('wifi_err_ssid');return;}
+    if(pw.length<8){st.style.color='var(--red)';st.textContent=tr('wifi_err_short');return;}
+    st.style.color='var(--dim)';st.textContent=tr('wifi_connecting');$('wifiConnect').disabled=true;
+    setTimeout(()=>{ wifiOn=true;$('connDot').style.background='var(--grn)';$('connDot').style.boxShadow='0 0 8px var(--grn)';setConnTxt('conn_stand_on');$('wifiConnect').disabled=false;$('wifiModal').classList.remove('open');toast(tr('wifi_ok')); },1600);
+  };
+
+  /* ---------------- MQTT (optional, demo falls back to sim) ---------------- */
+  const MQTT_BROKER = window.location.hostname;
+  const MQTT_PORT = 8883;
+  const MQTT_CLIENT_ID = 'dash-' + Math.random().toString(36).substr(2,9);
+  const MQTT_TELEMETRY_TOPIC = 'telemetry/pico/data';
+  const MQTT_COMMANDS_TOPIC = 'commands/pico/control';
+  let mqttClient=null, telemetryData={rpm:0,temp:25,pwr:0,trq:0};
+  function connectMQTT(){
+    try{
+      mqttClient=new Paho.MQTT.Client(MQTT_BROKER,MQTT_PORT,MQTT_CLIENT_ID);
+      mqttClient.onConnectionLost=onConnectionLost; mqttClient.onMessageArrived=onMessageArrived;
+      mqttClient.connect({useSSL:true,onSuccess:onConnect,onFailure:()=>{simulateMode=true;},timeout:3});
+    }catch(e){ simulateMode=true; }
+  }
+  function onConnect(){ mqttClient.subscribe(MQTT_TELEMETRY_TOPIC); $('connDot').style.background='var(--grn)'; $('connDot').style.boxShadow='0 0 8px var(--grn)'; setConnTxt('conn_stand_on'); }
+  function onConnectionLost(r){ if(r.errorCode!==0){ $('connDot').style.background='var(--dim)'; $('connDot').style.boxShadow='none'; setConnTxt('conn_stand_off'); } }
+  function onMessageArrived(m){ if(m.destinationName===MQTT_TELEMETRY_TOPIC){ try{ const p=JSON.parse(m.payloadString);
+    telemetryData={rpm:p.rpm||0,temp:p.temp||25,pwr:(p.power_w||0)/1000,trq:p.torque_nm||0}; }catch(e){} } }
+  function publishCommand(cmd){ if(mqttClient&&mqttClient.isConnected()){ const msg=new Paho.MQTT.Message(JSON.stringify(cmd)); msg.destinationName=MQTT_COMMANDS_TOPIC; mqttClient.send(msg); } }
+
+  /* ---------------- state ---------------- */
+  let mode='manual', running=false, fault=false, recording=false, overtemp=false, runRecorded=false, frozen=false;
+  let observerMode=false;   // true for observers: mirror the tester's feed, never run the local sim
+  let rpm=0, omega=0, temp=25, brakeEff=0, ctrlI=0, taraOk=false;
+  let simulateMode=false;
+  const GEAR=5, I=1.0, AMB=25;
+  const thr=$('iThr'),brk=$('iBrk'),trpm=$('iTrpm'),ttrq=$('iTtrq'),
+        srate=$('iSrate'),sstart=$('iSstart'),send=$('iSend'),tlim=$('iTlim'),rlim=$('iRlim');
+  let sweepTarget=0, sweeping=false;
+  let series=[];               // time-series samples {t,pwr,trq,rpm} (rpm = stand shaft)
+  const WIN=18;                // minimum visible span, seconds (chart grows to fit the whole run)
+  const SERIES_MAX=20000;      // keep the WHOLE run (was: 18-s sliding window that discarded it)
+  let curT=0;                  // test seconds — advances only while running
+  let peak={pwr:0,rpm:0,trq:0,temp:25};
+
+  /* ---- factory class references (crank values) + shaft reduction ---- */
+  const ETA=0.94;              // chain efficiency: M_shaft = M_crank * GEAR * ETA
+  const crankP=p=>p/ETA, crankT=t=>t/(GEAR*ETA);   // shaft -> crankshaft conversion for display
+  // Factory class targets — MUST match the canon 03_software/intelligence/reference/
+  // engine_reference.json (crankshaft figures), not hand-estimated numbers.
+  const FACTORY={
+    senior_max:{name:'Rotax 125 Senior MAX EVO', pwr:22.0, trq:21.0, trqRpm:9000, limit:14000},
+    junior_max:{name:'Rotax 125 Junior MAX EVO', pwr:17.0, trq:19.0, trqRpm:8500, limit:14000},
+    micro_max:{name:'Rotax 125 Micro MAX EVO', pwr:7.0, trq:10.9, trqRpm:6000, limit:12000},
+    dd2:{name:'Rotax 125 DD2 MAX EVO', pwr:22.0, trq:21.0, trqRpm:9000, limit:13500},
+    kz2:{name:'KZ2 125 (shifter)', pwr:39.0, trq:30.0, trqRpm:9500, limit:14000},
+    kz1:{name:'KZ1 125 (shifter)', pwr:40.0, trq:31.0, trqRpm:9500, limit:14000},
+    ok:{name:'OK 125', pwr:22.0, trq:19.0, trqRpm:11500, limit:16000},
+    ok_junior:{name:'OK-Junior 125', pwr:19.5, trq:17.0, trqRpm:11000, limit:14000},
+    ok_n:{name:'OK-N 125', pwr:26.0, trq:18.0, trqRpm:11500, limit:15000},
+    // legacy aliases for engines saved before class-specific types — MUST match resolveClass()
+    // (Rotax→senior_max, KZ→kz2, OK→ok) so the score reference matches the canonical program run.
+    Rotax:{name:'Rotax 125 Senior MAX EVO', pwr:22.0, trq:21.0, trqRpm:9000, limit:14000},
+    KZ:   {name:'KZ2 125 (shifter)', pwr:39.0, trq:30.0, trqRpm:9500, limit:14000},
+    OK:   {name:'OK 125', pwr:22.0, trq:19.0, trqRpm:11500, limit:16000}
+  };
+  // Map any stored engine.type (incl. legacy Rotax/KZ/OK) to a canonical-test class key.
+  function resolveClass(type){ if(type&&CANON_PROFILES[type])return type; return ({Rotax:'senior_max',KZ:'kz2',OK:'ok'})[type]||'kz2'; }
+  // type is optional: PDF/analytics pass the type FROM THE RUN, the live cockpit uses selEngine.
+  function factoryRef(type){ return (type&&FACTORY[type])||(selEngine&&FACTORY[selEngine.type])||null; }
+  // Bell-shaped crank torque curve, scaled so its peak power equals the class figure.
+  function factoryCurve(f){
+    const pts=[];
+    for(let n=f.limit*0.25;n<=f.limit;n+=f.limit/60){
+      const a=Math.exp(-Math.pow((n-f.trqRpm)/(f.trqRpm*0.42),2));
+      const T=f.trq*Math.max(0.35,0.55+0.45*a);
+      pts.push({n,T,P:T*(2*Math.PI*n/60)/1000});
+    }
+    const pmax=Math.max(...pts.map(p=>p.P))||1, k=f.pwr/pmax;
+    return pts.map(p=>({n:p.n,T:p.T*k,P:p.P*k}));
+  }
+
+  /* ---- setpoint-change marks under the live chart ---- */
+  let marks=[];                // {t, p:{ABBR:value|null}, mode}
+  let replayTimers=[];         // scheduled setpoint-applies while repeating a stored run
+  const SEG_KEYS=['THR','LOAD','nTGT','MTGT','SWr','SW0','SW1','Tlim','nLIM'];
+  const MODE_PARAMS={ manual:['THR','LOAD'], rpm:['THR','nTGT'], trq:['THR','MTGT'], sweep:['THR','SWr','SW0','SW1'] };
+  function activeParams(){
+    const on=(MODE_PARAMS[mode]||[]).concat(['Tlim','nLIM']);   // limits apply in every mode
+    const src={THR:thr,LOAD:brk,nTGT:trpm,MTGT:ttrq,SWr:srate,SW0:sstart,SW1:send,Tlim:tlim,nLIM:rlim};
+    const o={}; SEG_KEYS.forEach(k=>{ o[k]= on.includes(k)? Math.round(+src[k].value) : null; });
+    return o;
+  }
+  function snapParams(){
+    if(!running)return;
+    const p=activeParams(), last=marks[marks.length-1];
+    if(last && last.mode===mode && JSON.stringify(last.p)===JSON.stringify(p))return;
+    marks.push({t:curT,p,mode});
+    if(marks.length>40)marks.shift();
+    renderSegs();
+  }
+
+  const shape=r=>{ const a=Math.exp(-Math.pow((r-2150)/780,2)); return Math.max(0.18,0.42+0.58*a); };
+  // Shaft peak torque calibrated so a healthy Rotax reads ~97/100 against the CANON
+  // factory target (22.0 kW / 21.0 N·m crank, engine_reference.json): crank ≈22.2 kW.
+  // (210 → ~45 N·m crank, ~2× real; 110 was tuned to a wrong 23.5 N·m target and
+  // re-pinned the score at 100 once the factory numbers were corrected down.)
+  // Shaft peak torque FOR THE SELECTED CLASS: a healthy run is ~89% of this class's factory
+  // torque (Rotax->88, KZ->~130, OK->~80), not always Rotax. The curve shape / peak rpm
+  // stay Rotax-tuned (a demo simplification).
+  function peakTrqFor(){ const f=factoryRef(); return f ? f.trq*GEAR*ETA*0.89 : 88; }
+  // Retarder capacity SCALES with the engine: on the plateau (~2150 shaft rpm) full brake
+  // is ~2.2x peak torque — the engine can be pulled down, yet 0..100 % stays a usable range.
+  // It used to be 0.19·rpm (408 N·m vs the engine's 88 N·m): 25 % brake already kept the
+  // engine off the plateau — it stalled at ~4300 rpm and no power curve was drawn.
+  const TbMax=r=>Math.min(2.2*peakTrqFor(), 0.082*Math.max(r,0));
+
+  // Single source of truth for the run button (text + colour), always derived from
+  // `running` so the label and colour can never diverge (fixes: colour turns red but
+  // the text stays 'Start'). Not data-i18n, so applyLang can't clobber the running label.
+  function updateRunButton(){ const b=$('bRun'); if(b){ b.textContent = running ? tr('stop') : tr('start'); b.classList.toggle('stop', running); } }
+  function refreshDynamicLabels(){
+    // re-apply state label + sub-lines
+    setStateLabel();
+    updateRunButton();
+    if(typeof renderEngineMenu==='function')renderEngineMenu();
+    if(typeof renderAiBadge==='function')renderAiBadge();
+    $('rRpmEng').textContent = ('shaft '+Math.round(rpm)+' rpm');
+    updateAnalytics();
+  }
+
+  function setMode(m){
+    mode=m;
+    [...document.querySelectorAll('#modeSeg button')].forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+    const on=(el,yes)=>$(el).classList.toggle('off',!yes);
+    on('sl-brk', m==='manual'); on('sl-trpm', m==='rpm'); on('sl-ttrq', m==='trq');
+    $('grpSweep').style.opacity = m==='sweep'?'1':'.34';
+    $('grpSweep').style.pointerEvents = m==='sweep'?'auto':'none';
+    ctrlI=0; publishCommand({mode:m});
+  }
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{ if(b.dataset.m==='sweep'){sweeping=false;} setMode(b.dataset.m); snapParams();});
+
+  const bind=(inp,out,unit)=>{
+    const f=()=>{out.innerHTML=inp.value+'<small> '+unit+'</small>';publishCommand({[inp.id.substr(1)]:+inp.value});};
+    inp.addEventListener('input',f);
+    // 'change' fires once when the operator releases the slider — one mark per action,
+    // not one per pixel of the drag (and programmatic value writes never fire it).
+    inp.addEventListener('change',()=>snapParams());
+    f();
+  };
+  bind(thr,$('vThr'),'%'); bind(brk,$('vBrk'),'%');
+  bind(trpm,$('vTrpm'),'rpm'); bind(ttrq,$('vTtrq'),'N·m');
+  bind(srate,$('vSrate'),'rpm/s'); bind(sstart,$('vSstart'),'rpm'); bind(send,$('vSend'),'rpm');
+  bind(tlim,$('vTlim'),'°C'); bind(rlim,$('vRlim'),'rpm');
+
+  function setStateLabel(){
+    let key = fault?'st_estop':(running?'st_running':'st_active');
+    $('stTxt').textContent=tr(key);
+  }
+  function setState(key,c){ setStateLabel(); const d=$('stDot'); d.style.background=c; d.style.boxShadow=c==='var(--dim)'?'none':'0 0 8px '+c; }
+  function stopStand(isFault){
+    cancelReplay();
+    running=false; sweeping=false;
+    thr.value=0; brk.value=0; thr.dispatchEvent(new Event('input')); brk.dispatchEvent(new Event('input'));
+    updateRunButton();
+    if(isFault){ fault=true; setState('st_estop','var(--red)'); publishCommand({action:'estop'}); $('fault').classList.add('show'); }
+    else { setState('st_active','var(--teal)'); publishCommand({action:'stop'}); }
+    if(runRecorded && peak.pwr>0){ finishRun(); }
+    runRecorded=false; if(recording){ recording=false; $('bRec').classList.remove('on'); }
+    setTestLock(false);   // any stop (manual Stop, auto-end, E-STOP) frees the manual controls
+  }
+  function arm(){ if(fault) return;
+    if(!running){ runCanon=canonMeta; canonMeta=null;   // snapshot canon for THIS run at start; clear so it can't leak into a later run
+      running=true; frozen=false; updateRunButton(); setState('st_running','var(--grn)');
+      publishCommand({action:'start'}); curT=0; series=[]; marks=[]; renderSegs(); peak={pwr:0,rpm:0,trq:0,temp:temp}; runRecorded=recording; if(mode==='sweep'){sweepTarget=(+sstart.value)/GEAR;sweeping=false;} snapParams(); }
+    else { stopStand(false); }
+  }
+  $('bRun').onclick=arm;   // manual arm: canonMeta is null here, so runCanon snapshots null (non-canonical)
+  // ---- Repeat a stored run: replay its exact setpoint timeline so a new run is
+  // directly comparable (same inputs) — e.g. the same engine at season start vs end.
+  const REPLAY_MAP={THR:'iThr',LOAD:'iBrk',nTGT:'iTrpm',MTGT:'iTtrq',SWr:'iSrate',SW0:'iSstart',SW1:'iSend',Tlim:'iTlim',nLIM:'iRlim'};
+  function cancelReplay(){ replayTimers.forEach(clearTimeout); replayTimers=[]; }
+  function applyMark(m){
+    if(!m)return;
+    if(m.mode) setMode(m.mode);
+    const p=m.p||{};
+    Object.keys(p).forEach(k=>{ if(p[k]!=null && REPLAY_MAP[k]){ const el=$(REPLAY_MAP[k]); if(el){ el.value=p[k]; el.dispatchEvent(new Event('input')); } } });
+  }
+  function replayRun(mk,label,dur){
+    if(!mk||!mk.length){ toast(tr('replay_none')); return; }
+    if(running) stopStand(false);
+    cancelReplay();
+    rpm=0; omega=0; temp=AMB;                          // cold, repeatable start state (so runs are comparable)
+    // Reset the control inputs too, so a run is defined ONLY by its marks (no leftover
+    // throttle/brake from a prior manual run) — essential for comparable canonical runs.
+    [thr,brk].forEach(el=>{ el.value=0; el.dispatchEvent(new Event('input')); });
+    recording=true; $('bRec').classList.add('on');   // repeated runs are always recorded
+    applyMark(mk[0]);                                  // initial setpoints
+    arm();                                             // start (curT=0)
+    setTestLock(true);                                 // lock manual controls for the duration of the scripted run
+    for(let i=1;i<mk.length;i++){ replayTimers.push(setTimeout(()=>applyMark(mk[i]), Math.max(0,mk[i].t)*1000)); }
+    const end=Math.max(dur||0,(mk[mk.length-1].t||0)+1);   // run for the ORIGINAL run's duration
+    replayTimers.push(setTimeout(()=>{ if(running) stopStand(false); toast(tr('replay_done')); }, end*1000));
+    toast(fmt(tr('replay_run'),{n:label||''}));
+  }
+  // Repeat flow: dedicated button -> pick a run -> confirm (date/time + peak) -> the
+  // main dashboard shows and the stand re-runs the exact timeline.
+  let pendingRepeat=null;
+  async function openRepeatModal(){
+    if(observerMode) return;
+    if(!selEngine){ toast(tr('need_engine')); return; }
+    $('repeatConfirm').style.display='none'; pendingRepeat=null;
+    const body=$('repeatBody'); body.innerHTML='<tr><td colspan="5" style="color:var(--dim)">…</td></tr>';
+    $('repeatModal').classList.add('open');
+    try{
+      const d=await api('/engines/'+selEngine.id+'/runs'); const runs=(d&&d.runs)||[];
+      if(!runs.length){ body.innerHTML='<tr><td colspan="5" style="color:var(--dim)">'+tr('no_runs')+'</td></tr>'; return; }
+      const n=runs.length;
+      body.innerHTML=runs.map((r,i)=>'<tr>'
+        +'<td>'+(n-i)+'</td>'
+        +'<td class="mono">'+esc(r.ts.replace('T',' ').replace('Z',''))+'</td>'
+        +'<td class="mono">'+crankP(r.peak_pwr||0).toFixed(1)+' kW · '+Math.round(crankT(r.peak_trq||0))+' N·m</td>'
+        +'<td><span class="score '+scoreCls(r.score)+'">'+r.score+'</span></td>'
+        +'<td><button class="iact" data-rep="'+r.id+'" data-repn="'+(n-i)+'" data-repdt="'+esc(r.ts.replace('T',' ').replace('Z',''))+'" data-reppwr="'+crankP(r.peak_pwr||0).toFixed(1)+'">🔁</button></td>'
+        +'</tr>').join('');
+      body.querySelectorAll('[data-rep]').forEach(x=>x.onclick=()=>selectRepeat(x.dataset.rep,x.dataset.repn,x.dataset.repdt,x.dataset.reppwr));
+    }catch(e){ body.innerHTML='<tr><td colspan="5" style="color:var(--red)">—</td></tr>'; }
+  }
+  let repeatReq=0;   // guards against a double-click race: only the latest selection wins
+  async function selectRepeat(id,n,dt,pwr){
+    const req=++repeatReq;
+    try{
+      const r=await api('/runs/'+id); const mk=(r&&r.marks)||[];
+      if(req!==repeatReq) return;   // a newer selection started; drop this stale result
+      if(!mk.length){ toast(tr('replay_none')); return; }
+      const dur=(r.prediction&&r.prediction.dur)||(r.chart&&r.chart.length&&r.chart[r.chart.length-1].t)||0;
+      pendingRepeat={mk,dur,label:'#'+n,canon:(r&&r.canon)||null};
+      $('repeatConfirmText').innerHTML=fmt(tr('repeat_confirm'),{n:'<b>#'+n+'</b>',dt:'<b>'+esc(dt)+'</b>',pwr:'<b>'+pwr+' kW</b>'});
+      $('repeatConfirm').style.display='';
+    }catch(e){ toast(tr('replay_none')); }
+  }
+  function doRepeat(){
+    if(!pendingRepeat) return;
+    const pr=pendingRepeat; pendingRepeat=null;
+    $('repeatModal').classList.remove('open');   // back to the main dashboard
+    canonMeta = pr.canon ? {cls:pr.canon.cls,label:pr.canon.label,segs:pr.canon.segs} : null;  // repeat of a canonical run stays canonical
+    replayRun(pr.mk, pr.label, pr.dur);          // stand actually starts spinning
+  }
+  $('bRepeat').onclick=openRepeatModal;
+  $('repeatCancel').onclick=()=>{ $('repeatConfirm').style.display='none'; pendingRepeat=null; };
+  $('repeatGo').onclick=doRepeat;
+  // (The old ⚡ single-sweep "factory protocol" preset was removed — the canonical test's
+  // Full/Short/Sweep templates supersede it, with warm-up and comparable segments.)
+
+  /* ---- Canonical test: a FIXED, class-specific multi-minute, multi-regime program
+     (warm-up -> constant-rpm ladder -> constant-torque ladder -> full sweep ->
+     throttle transients -> sustained high load -> cool-down). Identical for every
+     engine of a class, so runs are directly comparable: an engine vs itself over
+     time and vs the team's other engines. Runs on the SAME replay machinery as
+     "Repeat a run" (cold start + recorded), so it is inherently repeatable. */
+    const CANON_PROFILES={"senior_max":{"full":{"label":"Rotax Senior MAX","tpl":"full","dur":331,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":40,"Tlim":180,"nLIM":14000}},{"t":75,"mode":"rpm","p":{"nTGT":6500,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":10200,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":13000,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":9,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":15,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":19,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":6500,"SW1":14000,"SWr":500}},{"t":236,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":242,"mode":"manual","p":{"THR":100}},{"t":248,"mode":"manual","p":{"THR":30}},{"t":254,"mode":"manual","p":{"THR":100}},{"t":260,"mode":"manual","p":{"THR":30}},{"t":266,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":311,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":236,"ph":"sweep"},{"t0":236,"t1":266,"ph":"transient"},{"t0":266,"t1":311,"ph":"sustain"},{"t0":311,"t1":331,"ph":"cooldown"}]},"short":{"label":"Rotax Senior MAX","tpl":"short","dur":124,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":50,"Tlim":180,"nLIM":14000}},{"t":30,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":19,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":6500,"SW1":14000,"SWr":600}},{"t":89,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":109,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":89,"ph":"sweep"},{"t0":89,"t1":109,"ph":"sustain"},{"t0":109,"t1":124,"ph":"cooldown"}]},"sweep":{"label":"Rotax Senior MAX","tpl":"sweep","dur":53,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":50,"Tlim":180,"nLIM":14000}},{"t":25,"mode":"sweep","p":{"SW0":6500,"SW1":14000,"SWr":500}},{"t":43,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":43,"ph":"sweep"},{"t0":43,"t1":53,"ph":"cooldown"}]}},"junior_max":{"full":{"label":"Rotax Junior MAX","tpl":"full","dur":332,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":40,"Tlim":180,"nLIM":14000}},{"t":75,"mode":"rpm","p":{"nTGT":6000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":11800,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":9,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":13,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":17,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":6000,"SW1":14000,"SWr":500}},{"t":237,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":243,"mode":"manual","p":{"THR":100}},{"t":249,"mode":"manual","p":{"THR":30}},{"t":255,"mode":"manual","p":{"THR":100}},{"t":261,"mode":"manual","p":{"THR":30}},{"t":267,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":312,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":237,"ph":"sweep"},{"t0":237,"t1":267,"ph":"transient"},{"t0":267,"t1":312,"ph":"sustain"},{"t0":312,"t1":332,"ph":"cooldown"}]},"short":{"label":"Rotax Junior MAX","tpl":"short","dur":125,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":50,"Tlim":180,"nLIM":14000}},{"t":30,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":17,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":6000,"SW1":14000,"SWr":600}},{"t":90,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":110,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":90,"ph":"sweep"},{"t0":90,"t1":110,"ph":"sustain"},{"t0":110,"t1":125,"ph":"cooldown"}]},"sweep":{"label":"Rotax Junior MAX","tpl":"sweep","dur":54,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":50,"Tlim":180,"nLIM":14000}},{"t":25,"mode":"sweep","p":{"SW0":6000,"SW1":14000,"SWr":500}},{"t":44,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":44,"ph":"sweep"},{"t0":44,"t1":54,"ph":"cooldown"}]}},"micro_max":{"full":{"label":"Rotax Micro MAX","tpl":"full","dur":332,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":40,"Tlim":180,"nLIM":12000}},{"t":75,"mode":"rpm","p":{"nTGT":4000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":6000,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":6500,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":7000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":10000,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":5,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":8,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":10,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":4000,"SW1":12000,"SWr":500}},{"t":237,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":243,"mode":"manual","p":{"THR":100}},{"t":249,"mode":"manual","p":{"THR":30}},{"t":255,"mode":"manual","p":{"THR":100}},{"t":261,"mode":"manual","p":{"THR":30}},{"t":267,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":312,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":237,"ph":"sweep"},{"t0":237,"t1":267,"ph":"transient"},{"t0":267,"t1":312,"ph":"sustain"},{"t0":312,"t1":332,"ph":"cooldown"}]},"short":{"label":"Rotax Micro MAX","tpl":"short","dur":125,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":50,"Tlim":180,"nLIM":12000}},{"t":30,"mode":"rpm","p":{"nTGT":6000,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":7000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":10,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":4000,"SW1":12000,"SWr":600}},{"t":90,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":110,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":90,"ph":"sweep"},{"t0":90,"t1":110,"ph":"sustain"},{"t0":110,"t1":125,"ph":"cooldown"}]},"sweep":{"label":"Rotax Micro MAX","tpl":"sweep","dur":54,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":4000,"THR":50,"Tlim":180,"nLIM":12000}},{"t":25,"mode":"sweep","p":{"SW0":4000,"SW1":12000,"SWr":500}},{"t":44,"mode":"rpm","p":{"nTGT":4000,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":44,"ph":"sweep"},{"t0":44,"t1":54,"ph":"cooldown"}]}},"dd2":{"full":{"label":"Rotax DD2","tpl":"full","dur":330,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":40,"Tlim":180,"nLIM":13500}},{"t":75,"mode":"rpm","p":{"nTGT":6500,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":10200,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":12700,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":9,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":15,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":19,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":6500,"SW1":13500,"SWr":500}},{"t":235,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":241,"mode":"manual","p":{"THR":100}},{"t":247,"mode":"manual","p":{"THR":30}},{"t":253,"mode":"manual","p":{"THR":100}},{"t":259,"mode":"manual","p":{"THR":30}},{"t":265,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":310,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":235,"ph":"sweep"},{"t0":235,"t1":265,"ph":"transient"},{"t0":265,"t1":310,"ph":"sustain"},{"t0":310,"t1":330,"ph":"cooldown"}]},"short":{"label":"Rotax DD2","tpl":"short","dur":124,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":50,"Tlim":180,"nLIM":13500}},{"t":30,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":19,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":6500,"SW1":13500,"SWr":600}},{"t":89,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":109,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":89,"ph":"sweep"},{"t0":89,"t1":109,"ph":"sustain"},{"t0":109,"t1":124,"ph":"cooldown"}]},"sweep":{"label":"Rotax DD2","tpl":"sweep","dur":52,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5200,"THR":50,"Tlim":180,"nLIM":13500}},{"t":25,"mode":"sweep","p":{"SW0":6500,"SW1":13500,"SWr":500}},{"t":42,"mode":"rpm","p":{"nTGT":5200,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":42,"ph":"sweep"},{"t0":42,"t1":52,"ph":"cooldown"}]}},"kz2":{"full":{"label":"KZ2","tpl":"full","dur":330,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":40,"Tlim":180,"nLIM":14000}},{"t":75,"mode":"rpm","p":{"nTGT":7000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":9500,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":10800,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":12000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":13200,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":14,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":21,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":27,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":500}},{"t":235,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":241,"mode":"manual","p":{"THR":100}},{"t":247,"mode":"manual","p":{"THR":30}},{"t":253,"mode":"manual","p":{"THR":100}},{"t":259,"mode":"manual","p":{"THR":30}},{"t":265,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":310,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":235,"ph":"sweep"},{"t0":235,"t1":265,"ph":"transient"},{"t0":265,"t1":310,"ph":"sustain"},{"t0":310,"t1":330,"ph":"cooldown"}]},"short":{"label":"KZ2","tpl":"short","dur":124,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":50,"Tlim":180,"nLIM":14000}},{"t":30,"mode":"rpm","p":{"nTGT":9500,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":12000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":27,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":600}},{"t":89,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":109,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":89,"ph":"sweep"},{"t0":89,"t1":109,"ph":"sustain"},{"t0":109,"t1":124,"ph":"cooldown"}]},"sweep":{"label":"KZ2","tpl":"sweep","dur":52,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":50,"Tlim":180,"nLIM":14000}},{"t":25,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":500}},{"t":42,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":42,"ph":"sweep"},{"t0":42,"t1":52,"ph":"cooldown"}]}},"kz1":{"full":{"label":"KZ1","tpl":"full","dur":330,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":40,"Tlim":180,"nLIM":14000}},{"t":75,"mode":"rpm","p":{"nTGT":7000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":9500,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":10800,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":12000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":13200,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":14,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":22,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":28,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":500}},{"t":235,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":241,"mode":"manual","p":{"THR":100}},{"t":247,"mode":"manual","p":{"THR":30}},{"t":253,"mode":"manual","p":{"THR":100}},{"t":259,"mode":"manual","p":{"THR":30}},{"t":265,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":310,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":235,"ph":"sweep"},{"t0":235,"t1":265,"ph":"transient"},{"t0":265,"t1":310,"ph":"sustain"},{"t0":310,"t1":330,"ph":"cooldown"}]},"short":{"label":"KZ1","tpl":"short","dur":124,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":50,"Tlim":180,"nLIM":14000}},{"t":30,"mode":"rpm","p":{"nTGT":9500,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":12000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":28,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":600}},{"t":89,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":109,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":89,"ph":"sweep"},{"t0":89,"t1":109,"ph":"sustain"},{"t0":109,"t1":124,"ph":"cooldown"}]},"sweep":{"label":"KZ1","tpl":"sweep","dur":52,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5400,"THR":50,"Tlim":180,"nLIM":14000}},{"t":25,"mode":"sweep","p":{"SW0":7000,"SW1":14000,"SWr":500}},{"t":42,"mode":"rpm","p":{"nTGT":5400,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":42,"ph":"sweep"},{"t0":42,"t1":52,"ph":"cooldown"}]}},"ok":{"full":{"label":"OK","tpl":"full","dur":330,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":40,"Tlim":180,"nLIM":16000}},{"t":75,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":12800,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":14000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":15200,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":9,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":13,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":17,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":9000,"SW1":16000,"SWr":500}},{"t":235,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":241,"mode":"manual","p":{"THR":100}},{"t":247,"mode":"manual","p":{"THR":30}},{"t":253,"mode":"manual","p":{"THR":100}},{"t":259,"mode":"manual","p":{"THR":30}},{"t":265,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":310,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":235,"ph":"sweep"},{"t0":235,"t1":265,"ph":"transient"},{"t0":265,"t1":310,"ph":"sustain"},{"t0":310,"t1":330,"ph":"cooldown"}]},"short":{"label":"OK","tpl":"short","dur":124,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":50,"Tlim":180,"nLIM":16000}},{"t":30,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":14000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":17,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":9000,"SW1":16000,"SWr":600}},{"t":89,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":109,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":89,"ph":"sweep"},{"t0":89,"t1":109,"ph":"sustain"},{"t0":109,"t1":124,"ph":"cooldown"}]},"sweep":{"label":"OK","tpl":"sweep","dur":52,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":50,"Tlim":180,"nLIM":16000}},{"t":25,"mode":"sweep","p":{"SW0":9000,"SW1":16000,"SWr":500}},{"t":42,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":42,"ph":"sweep"},{"t0":42,"t1":52,"ph":"cooldown"}]}},"ok_junior":{"full":{"label":"OK-Junior","tpl":"full","dur":327,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5800,"THR":40,"Tlim":180,"nLIM":14000}},{"t":75,"mode":"rpm","p":{"nTGT":8500,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":11000,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":12000,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":13000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":13500,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":8,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":12,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":15,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":8500,"SW1":14000,"SWr":500}},{"t":232,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":238,"mode":"manual","p":{"THR":100}},{"t":244,"mode":"manual","p":{"THR":30}},{"t":250,"mode":"manual","p":{"THR":100}},{"t":256,"mode":"manual","p":{"THR":30}},{"t":262,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":307,"mode":"rpm","p":{"nTGT":5800,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":232,"ph":"sweep"},{"t0":232,"t1":262,"ph":"transient"},{"t0":262,"t1":307,"ph":"sustain"},{"t0":307,"t1":327,"ph":"cooldown"}]},"short":{"label":"OK-Junior","tpl":"short","dur":121,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5800,"THR":50,"Tlim":180,"nLIM":14000}},{"t":30,"mode":"rpm","p":{"nTGT":11000,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":13000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":15,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":8500,"SW1":14000,"SWr":600}},{"t":86,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":106,"mode":"rpm","p":{"nTGT":5800,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":86,"ph":"sweep"},{"t0":86,"t1":106,"ph":"sustain"},{"t0":106,"t1":121,"ph":"cooldown"}]},"sweep":{"label":"OK-Junior","tpl":"sweep","dur":49,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":5800,"THR":50,"Tlim":180,"nLIM":14000}},{"t":25,"mode":"sweep","p":{"SW0":8500,"SW1":14000,"SWr":500}},{"t":39,"mode":"rpm","p":{"nTGT":5800,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":39,"ph":"sweep"},{"t0":39,"t1":49,"ph":"cooldown"}]}},"ok_n":{"full":{"label":"OK-N","tpl":"full","dur":328,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":40,"Tlim":180,"nLIM":15000}},{"t":75,"mode":"rpm","p":{"nTGT":9000,"THR":100}},{"t":93,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":111,"mode":"rpm","p":{"nTGT":12800,"THR":100}},{"t":129,"mode":"rpm","p":{"nTGT":14000,"THR":100}},{"t":147,"mode":"rpm","p":{"nTGT":14500,"THR":100}},{"t":165,"mode":"trq","p":{"MTGT":8,"THR":100}},{"t":183,"mode":"trq","p":{"MTGT":13,"THR":100}},{"t":201,"mode":"trq","p":{"MTGT":16,"THR":100}},{"t":219,"mode":"sweep","p":{"SW0":9000,"SW1":15000,"SWr":500}},{"t":233,"mode":"manual","p":{"LOAD":45,"THR":30}},{"t":239,"mode":"manual","p":{"THR":100}},{"t":245,"mode":"manual","p":{"THR":30}},{"t":251,"mode":"manual","p":{"THR":100}},{"t":257,"mode":"manual","p":{"THR":30}},{"t":263,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":308,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":75,"ph":"warmup"},{"t0":75,"t1":93,"ph":"rpm1"},{"t0":93,"t1":111,"ph":"rpm2"},{"t0":111,"t1":129,"ph":"rpm3"},{"t0":129,"t1":147,"ph":"rpm4"},{"t0":147,"t1":165,"ph":"rpm5"},{"t0":165,"t1":183,"ph":"trq1"},{"t0":183,"t1":201,"ph":"trq2"},{"t0":201,"t1":219,"ph":"trq3"},{"t0":219,"t1":233,"ph":"sweep"},{"t0":233,"t1":263,"ph":"transient"},{"t0":263,"t1":308,"ph":"sustain"},{"t0":308,"t1":328,"ph":"cooldown"}]},"short":{"label":"OK-N","tpl":"short","dur":122,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":50,"Tlim":180,"nLIM":15000}},{"t":30,"mode":"rpm","p":{"nTGT":11500,"THR":100}},{"t":45,"mode":"rpm","p":{"nTGT":14000,"THR":100}},{"t":60,"mode":"trq","p":{"MTGT":16,"THR":100}},{"t":75,"mode":"sweep","p":{"SW0":9000,"SW1":15000,"SWr":600}},{"t":87,"mode":"manual","p":{"THR":100,"LOAD":70}},{"t":107,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":30,"ph":"warmup"},{"t0":30,"t1":45,"ph":"rpm1"},{"t0":45,"t1":60,"ph":"rpm2"},{"t0":60,"t1":75,"ph":"trq1"},{"t0":75,"t1":87,"ph":"sweep"},{"t0":87,"t1":107,"ph":"sustain"},{"t0":107,"t1":122,"ph":"cooldown"}]},"sweep":{"label":"OK-N","tpl":"sweep","dur":50,"marks":[{"t":0,"mode":"rpm","p":{"nTGT":6300,"THR":50,"Tlim":180,"nLIM":15000}},{"t":25,"mode":"sweep","p":{"SW0":9000,"SW1":15000,"SWr":500}},{"t":40,"mode":"rpm","p":{"nTGT":6300,"THR":25}}],"segs":[{"t0":0,"t1":25,"ph":"warmup"},{"t0":25,"t1":40,"ph":"sweep"},{"t0":40,"t1":50,"ph":"cooldown"}]}}};
+  let pendingCanon=null;
+  // Set while a canonical run is in progress so saveRun attaches class + segment
+  // metrics; cleared by every non-canonical start (manual arm, factory sweep).
+  let canonMeta=null;   // canon for the NEXT run to start (set by doCanon/doRepeat)
+  let runCanon=null;    // canon SNAPSHOT of the currently-recording run (read by saveRun); immune to later canonMeta changes
+  // Per-phase (segment) metrics from the live series — crank-side (fixed η), engine rpm.
+  function segmentMetrics(ser, segs){
+    const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0, mx=a=>a.length?Math.max(...a):0;
+    return (segs||[]).map(sg=>{
+      const pts=ser.filter(p=>p.t>=sg.t0 && p.t<sg.t1);
+      const pw=pts.map(p=>crankP(p.pwr||0)), tq=pts.map(p=>crankT(p.trq||0)),
+            rp=pts.map(p=>(p.rpm||0)*GEAR), tp=pts.map(p=>p.temp||0);
+      return {ph:sg.ph,t0:sg.t0,t1:sg.t1,n:pts.length,
+        pkPwr:+mx(pw).toFixed(1),avPwr:+mean(pw).toFixed(1),
+        pkTrq:+mx(tq).toFixed(1),avTrq:+mean(tq).toFixed(1),
+        avRpm:Math.round(mean(rp)),maxTemp:Math.round(mx(tp))};
+    }).filter(s=>s.n>0);   // drop phases the run never reached (early stop) — no zero-rows
+  }
+  function selectCanonTemplate(tpl){
+    if(!pendingCanon) return;
+    const p=(CANON_PROFILES[pendingCanon.cls]||{})[tpl]; if(!p) return;
+    pendingCanon.tpl=tpl; pendingCanon.p=p;
+    document.querySelectorAll('#canonTplSeg button').forEach(b=>b.classList.toggle('on',b.dataset.tpl===tpl));
+    const mins=Math.round(p.dur/60*10)/10, phases=(p.segs||[]).length;
+    $('canonText').innerHTML=fmt(tr('canon_confirm'),{cls:'<b>'+esc(p.label)+'</b>',min:'<b>'+mins+'</b>',ph:'<b>'+phases+'</b>'});
+  }
+  function openCanonModal(){
+    if(observerMode) return;
+    if(!selEngine){ toast(tr('need_engine')); return; }
+    const cls=resolveClass(selEngine.type);
+    if(!CANON_PROFILES[cls]){ toast(tr('canon_none')); return; }
+    pendingCanon={cls};
+    selectCanonTemplate('full');   // default template
+    $('canonModal').classList.add('open');
+  }
+  function doCanon(){
+    if(!pendingCanon||!pendingCanon.p) return;
+    const p=pendingCanon.p, cls=pendingCanon.cls, tpl=pendingCanon.tpl; pendingCanon=null;
+    $('canonModal').classList.remove('open');
+    canonMeta={cls,label:p.label,segs:p.segs,tpl};   // saveRun reads this (tpl → comparison groups by template)
+    replayRun(p.marks, tr('canon_label')+': '+p.label+' · '+tr('tpl_'+tpl), p.dur);
+  }
+  $('bCanon').onclick=openCanonModal;
+  document.querySelectorAll('#canonTplSeg button').forEach(b=>b.onclick=()=>selectCanonTemplate(b.dataset.tpl));
+  $('canonGo').onclick=doCanon;
+
+  /* ---- Compare engines: rank the team's engines by their latest canonical-test
+     result to pick the best candidate. Same fixed test on every engine ⇒ a fair
+     ranking; the trend arrow is the engine vs its own previous canonical run. */
+  let cmpRows=[];
+  let cmpEngines=[];   // [{serial,type,runs}] fetched once; renderCompare filters by template
+  async function openCompareModal(){
+    $('engMenu').classList.remove('open');
+    const body=$('compareBody'); body.innerHTML='<tr><td colspan="7" style="color:var(--dim)">…</td></tr>';
+    $('compareEmpty').style.display='none';
+    $('compareModal').classList.add('open');
+    let engs;
+    try{ const d=await api('/engines'); engs=Array.isArray(d)?d:((d&&d.engines)||[]); }catch(e){ toast('Error'); return; }
+    cmpEngines=[];
+    for(const e of engs){
+      let runs=[];
+      try{ const d=await api('/engines/'+e.id+'/runs'); runs=(d&&d.runs)||[]; }catch(_){}
+      cmpEngines.push({serial:e.serial,type:e.type,runs});
+    }
+    renderCompare();
+  }
+  function renderCompare(){
+    const body=$('compareBody');
+    const tpl=$('cmpTpl').value;
+    // Compare within ONE template only (a Full run's regimes differ from a Short/Sweep run).
+    cmpRows=[];
+    for(const e of cmpEngines){
+      const runs=(e.runs||[]).filter(r=>r.is_canon && (r.tpl||'full')===tpl);   // newest first (id DESC)
+      if(!runs.length) continue;
+      const latest=runs[0], prev=runs[1];
+      cmpRows.push({ serial:e.serial, cls:latest.cls||e.type, ts:latest.ts,
+        pwr:crankP(latest.peak_pwr||0), score:latest.score||0,
+        trend: prev? Math.sign((latest.score||0)-(prev.score||0)) : null });
+    }
+    if(!cmpRows.length){ body.innerHTML=''; $('compareEmpty').style.display=''; return; }
+    $('compareEmpty').style.display='none';
+    const metric=$('cmpMetric').value;
+    const rows=cmpRows.slice().sort((a,b)=> metric==='score'? b.score-a.score : b.pwr-a.pwr);
+    const arrow=t=> t>0?'<span style="color:var(--grn)">▲</span>': t<0?'<span style="color:var(--red)">▼</span>': t===0?'<span style="color:var(--dim)">→</span>':'—';
+    body.innerHTML=rows.map((r,i)=>'<tr'+(i===0?' style="background:rgba(120,200,120,.08)"':'')+'>'
+      +'<td>'+(i===0?'🏆':(i+1))+'</td>'
+      +'<td>'+esc(r.serial)+'</td>'
+      +'<td class="mono">'+esc(r.cls||'—')+'</td>'
+      +'<td class="mono">'+esc((r.ts||'').replace('T',' ').replace('Z','').slice(0,16))+'</td>'
+      +'<td class="mono">'+r.pwr.toFixed(1)+' kW</td>'
+      +'<td><span class="score '+scoreCls(r.score)+'">'+r.score+'<small style="opacity:.55;font-weight:400">/100</small></span></td>'
+      +'<td>'+arrow(r.trend)+'</td></tr>').join('');
+  }
+  $('engCompareBtn').onclick=openCompareModal;
+  $('cmpMetric').onchange=renderCompare;
+  $('cmpTpl').onchange=renderCompare;
+  $('bRec').onclick=()=>{recording=!recording;$('bRec').classList.toggle('on',recording);publishCommand({action:recording?'record_start':'record_stop'});};
+  $('bTare').onclick=()=>{taraOk=true;$('bTare').textContent=tr('tare_done');publishCommand({action:'tare'});setTimeout(()=>$('bTare').textContent=tr('tare'),900);};
+  function estop(){ if(fault){ fault=false; $('fault').classList.remove('show'); setState('st_active','var(--teal)'); publishCommand({action:'reset'}); return; } stopStand(true); }
+  $('estop').onclick=estop;
+  $('bReset').onclick=()=>{
+    // Reset must first tear down any in-progress run/replay, or scheduled applyMark/stop
+    // timers keep firing after the buffers are wiped and auto-save a corrupted record.
+    cancelReplay(); setTestLock(false);
+    if(running){ running=false; sweeping=false; recording=false; runRecorded=false; canonMeta=null; runCanon=null; $('bRec').classList.remove('on'); updateRunButton(); setState('st_active','var(--teal)'); publishCommand({action:'stop'}); }
+    [thr,brk,trpm,ttrq,srate,sstart,send].forEach(inp=>{ inp.value=inp.min||0; inp.dispatchEvent(new Event('input')); }); frozen=false; series=[]; curT=0; marks=[]; renderSegs(); peak={pwr:0,rpm:0,trq:0,temp:temp}; draw(); drawCrank(); toast(tr('settings_reset')); };
+
+  /* ---------------- chart ---------------- */
+  const cv=$('chart'), cx=cv.getContext('2d');
+  // Time-chart scales follow the engine CLASS (in shaft units). The fixed 40/150
+  // were Rotax-sized: the KZ shaft target of 37.6 kW / 146 N·m hit the very top, and
+  // the dashed "factory target" lines overlapped the axis labels.
+  function scaleP(){ const f=factoryRef(); return f? Math.ceil(f.pwr*ETA*1.4/10)*10 : 40; }
+  function scaleT(){ const f=factoryRef(); return f? Math.ceil(f.trq*GEAR*ETA*1.4/25)*25 : 150; }
+  function draw(){
+    const W=cv.width,H=cv.height,L=48,R=46,Tp=12,B=30;
+    cx.clearRect(0,0,W,H);
+    // X spans the WHOLE run: 0..curT (never shorter than WIN so an idle chart isn't degenerate)
+    const span=Math.max(WIN, curT);
+    const redX=W-R-40, pps=(redX-L)/span, nowX=Math.min(redX, L+curT*pps);
+    const PMAX=scaleP(), TMAX=scaleT();          // sized for the engine class
+    const yP=p=>H-B-(Math.max(0,Math.min(p,PMAX))/PMAX)*(H-Tp-B);
+    const yT=t=>H-B-(Math.max(0,Math.min(t,TMAX))/TMAX)*(H-Tp-B);
+    // horizontal grid + dual y labels (4 divisions — step depends on the class)
+    cx.lineWidth=1;cx.font='10px monospace';
+    for(let i=0;i<=4;i++){const p=PMAX*i/4;cx.strokeStyle='#1b2733';cx.beginPath();cx.moveTo(L,yP(p));cx.lineTo(W-R,yP(p));cx.stroke();cx.fillStyle='#2f6f70';cx.fillText(p.toFixed(0),4,yP(p)+3);}
+    for(let i=0;i<=4;i++){const t=TMAX*i/4;cx.fillStyle='#8a6a35';cx.fillText(t.toFixed(0),W-R+5,yT(t)+3);}
+    cx.fillStyle='#36c2c2';cx.fillText('kW',6,Tp+20);
+    cx.fillStyle='#ffb347';cx.fillText('N·m',W-R-2,Tp+20);
+    // time axis ticks (seconds)
+    // adaptive tick step: ~6 labels regardless of run length
+    const rawStep=span/6, mag=Math.pow(10,Math.floor(Math.log10(Math.max(rawStep,1))));
+    const STEP=Math.max(1,[1,2,5,10].map(m=>m*mag).find(s=>s>=rawStep)||10*mag);
+    let tk=Math.floor(curT/STEP)*STEP;
+    cx.fillStyle='#5b6f82';
+    while(tk>=0){
+      const X=nowX-(curT-tk)*pps;
+      if(X<L-1)break;
+      if(X<=W-R+1){cx.strokeStyle='#16212c';cx.beginPath();cx.moveTo(X,Tp);cx.lineTo(X,H-B);cx.stroke();cx.fillText(tk,X-5,H-B+13);}
+      tk-=STEP;
+    }
+    cx.fillStyle='#7e93a6';cx.fillText(tr('xtime'),(L+W-R)/2-16,H-3);
+    // traces (power on left scale, torque on right scale)
+    if(series.length>1){
+      // Decimation: the canvas is ~700px, drawing >1400 points is pointless; on long
+      // runs (series up to 20k) this removes an O(n) pass every frame.
+      const stride=Math.max(1,Math.floor(series.length/1400));
+      const line=(key,color,ymap)=>{cx.strokeStyle=color;cx.lineWidth=2;cx.beginPath();let on=false;
+        for(let idx=0;idx<series.length;idx+=stride){const s2=series[idx];const X=nowX-(curT-s2.t)*pps; if(X<L-2){on=false;continue;} const Y=ymap(s2[key]); on?cx.lineTo(X,Y):(cx.moveTo(X,Y),on=true);} cx.stroke();};
+      line('pwr','#36c2c2',yP); line('trq','#ffb347',yT);
+    }
+    // factory class target, reduced to the stand shaft — dashed
+    const fRef=factoryRef();
+    if(fRef){
+      const Ps=fRef.pwr*ETA, Ts=fRef.trq*GEAR*ETA;
+      cx.setLineDash([6,4]);cx.lineWidth=1.5;
+      cx.strokeStyle='rgba(54,194,194,.5)';cx.beginPath();cx.moveTo(L,yP(Ps));cx.lineTo(W-R,yP(Ps));cx.stroke();
+      cx.strokeStyle='rgba(255,179,71,.5)';cx.beginPath();cx.moveTo(L,yT(Ts));cx.lineTo(W-R,yT(Ts));cx.stroke();
+      cx.setLineDash([]);cx.font='9px monospace';
+      cx.fillStyle='#36c2c2';cx.fillText(tr('fact_tgt'),L+4,yP(Ps)-3);
+      cx.fillStyle='#ffb347';cx.fillText(tr('fact_tgt'),L+4,yT(Ts)-3);
+      cx.font='10px monospace';
+    }
+    // setpoint-change marks
+    for(const m of marks){
+      const X=nowX-(curT-m.t)*pps;
+      if(X<L-1||X>W-R+1)continue;
+      cx.strokeStyle='rgba(200,215,230,.45)';cx.setLineDash([2,3]);cx.lineWidth=1;
+      cx.beginPath();cx.moveTo(X,Tp);cx.lineTo(X,H-B);cx.stroke();cx.setLineDash([]);
+      cx.fillStyle='#c8d7e6';cx.beginPath();cx.moveTo(X,H-B);cx.lineTo(X-4,H-B+6);cx.lineTo(X+4,H-B+6);cx.closePath();cx.fill();
+    }
+    // red 'now' line
+    cx.strokeStyle='rgba(230,73,63,.6)';cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(redX,Tp);cx.lineTo(redX,H-B);cx.stroke();cx.setLineDash([]);
+    // two live operating dots at 'now'
+    const Tb=liveTrq(), P=Tb*omega/1000;
+    cx.fillStyle='#7ff0f0';cx.beginPath();cx.arc(nowX,yP(P),5,0,7);cx.fill();cx.strokeStyle='#0c131a';cx.lineWidth=1.5;cx.stroke();
+    cx.fillStyle='#ffd08a';cx.beginPath();cx.arc(nowX,yT(Tb),5,0,7);cx.fill();cx.stroke();
+  }
+    function liveTrq(){ return simulateMode? simTe : telemetryData.trq; }
+
+  /* ---------------- crank vs factory-target chart ---------------- */
+  const cvC=$('crankChart'), cxC=cvC?cvC.getContext('2d'):null;
+  function drawCrank(){
+    if(!cxC)return;
+    const W=cvC.width,H=cvC.height,L=48,R=48,Tp=12,B=26;
+    cxC.clearRect(0,0,W,H);
+    const f=factoryRef();
+    const nMax=f?f.limit:16000;
+    const PM=Math.max(10,(f?f.pwr:30)*1.45), TM=Math.max(10,(f?f.trq:25)*1.65);
+    const xf=n=>L+(Math.min(Math.max(n,0),nMax)/nMax)*(W-L-R);
+    const yP=p=>H-B-(Math.max(0,Math.min(p,PM))/PM)*(H-Tp-B);
+    const yT=t=>H-B-(Math.max(0,Math.min(t,TM))/TM)*(H-Tp-B);
+    cxC.lineWidth=1; cxC.font='10px monospace';
+    for(let i=0;i<=4;i++){
+      const p=PM*i/4, t=TM*i/4;
+      cxC.strokeStyle='#1b2733';cxC.beginPath();cxC.moveTo(L,yP(p));cxC.lineTo(W-R,yP(p));cxC.stroke();
+      cxC.fillStyle='#2f6f70';cxC.fillText(p.toFixed(0),4,yP(p)+3);
+      cxC.fillStyle='#8a6a35';cxC.fillText(t.toFixed(0),W-R+5,yT(t)+3);
+    }
+    for(let i=0;i<=4;i++){
+      const n=nMax*i/4, X=xf(n);
+      cxC.strokeStyle='#16212c';cxC.beginPath();cxC.moveTo(X,Tp);cxC.lineTo(X,H-B);cxC.stroke();
+      cxC.fillStyle='#5b6f82';cxC.fillText((n/1000).toFixed(0)+'k',X-7,H-B+13);
+    }
+    cxC.fillStyle='#36c2c2';cxC.fillText('kW',6,Tp+20);
+    cxC.fillStyle='#ffb347';cxC.fillText('N·m',W-R-2,Tp+20);
+    cxC.fillStyle='#7e93a6';cxC.fillText(tr('x_crank'),(L+W-R)/2-34,H-3);
+    // factory target — dashed
+    if(f){
+      const pts=factoryCurve(f);
+      cxC.setLineDash([6,4]); cxC.lineWidth=2;
+      cxC.strokeStyle='rgba(54,194,194,.8)';cxC.beginPath();pts.forEach((p,i)=>{const X=xf(p.n),Y=yP(p.P);i?cxC.lineTo(X,Y):cxC.moveTo(X,Y);});cxC.stroke();
+      cxC.strokeStyle='rgba(255,179,71,.8)';cxC.beginPath();pts.forEach((p,i)=>{const X=xf(p.n),Y=yT(p.T);i?cxC.lineTo(X,Y):cxC.moveTo(X,Y);});cxC.stroke();
+      cxC.setLineDash([]);
+    }
+    // this run, reduced to the crank: n_cr = n_shaft*GEAR, M_cr = M_shaft/(GEAR*ETA)
+    let nPts=0;
+    if(series.length>1){
+      const bins=new Map();
+      for(const s of series){
+        const n=Math.round((s.rpm*GEAR)/250)*250; if(n<=0)continue;
+        const P=s.pwr/ETA, T=s.trq/(GEAR*ETA);
+        const b=bins.get(n); if(!b||P>b.P)bins.set(n,{n,P,T});
+      }
+      const arr=[...bins.values()].sort((a,b)=>a.n-b.n);
+      nPts=arr.length;
+      if(arr.length>1){
+        cxC.lineWidth=2.5;
+        cxC.strokeStyle='#7ff0f0';cxC.beginPath();arr.forEach((p,i)=>{const X=xf(p.n),Y=yP(p.P);i?cxC.lineTo(X,Y):cxC.moveTo(X,Y);});cxC.stroke();
+        cxC.strokeStyle='#ffd08a';cxC.beginPath();arr.forEach((p,i)=>{const X=xf(p.n),Y=yT(p.T);i?cxC.lineTo(X,Y):cxC.moveTo(X,Y);});cxC.stroke();
+      }
+    }
+    // Until rpm has swept the range there is no curve (a single operating point). Say so
+    // on the chart, so it does not look "frozen".
+    if(nPts<4){
+      cxC.fillStyle='rgba(126,147,166,.8)'; cxC.font='11px system-ui,sans-serif';
+      const msg=tr('crank_hint'), tw=cxC.measureText(msg).width;
+      cxC.fillText(msg,Math.max(L,(L+W-R)/2-tw/2),Tp+42);
+      cxC.font='10px monospace';
+    }
+    // Live crank operating point (moves even in steady state — the chart does NOT
+    // "freeze"): n_crank=n_shaft·i, P_crank=P_shaft/η, M_crank=M_shaft/(i·η).
+    const cn=rpm*GEAR, cP=(liveTrq()*omega/1000)/ETA, cT=liveTrq()/(GEAR*ETA);
+    if(cn>0){
+      cxC.fillStyle='#7ff0f0';cxC.beginPath();cxC.arc(xf(cn),yP(cP),5,0,7);cxC.fill();
+      cxC.strokeStyle='#0c131a';cxC.lineWidth=1.5;cxC.stroke();
+      cxC.fillStyle='#ffd08a';cxC.beginPath();cxC.arc(xf(cn),yT(cT),5,0,7);cxC.fill();cxC.stroke();
+    }
+  }
+
+  /* ---- AI availability: never advertise a model that is not actually running ---- */
+  let aiOn=false, aiModel='', aiReason='';
+  function renderAiBadge(){
+    const el=$('anModel'); if(!el)return;
+    el.textContent = aiOn ? (aiModel||'—') : tr('ai_off');
+    el.style.color = aiOn ? 'var(--accent)' : 'var(--dim)';
+    el.title = aiOn ? (aiModel||'') : (aiReason||'');   // admin sees WHY it is off
+  }
+  async function refreshAiBadge(){
+    try{ const h=await api('/health'); aiOn=!!h.ai; aiModel=h.model||''; aiReason=h.ai_reason||''; }
+    catch(e){ aiOn=false; aiReason='API unreachable'; }
+    renderAiBadge();
+  }
+  // The first request may arrive BEFORE the server's startup LLM probe finishes
+  // (then ai:false), so re-check twice more — otherwise the badge stays "off" forever.
+  refreshAiBadge();
+  setTimeout(refreshAiBadge,4000);
+  setTimeout(refreshAiBadge,15000);
+
+  /* ---------------- setpoint segments table ---------------- */
+  // Shared markup for the marks table: used by the live panel and by a saved run.
+  function segsHTML(ms){
+    if(!ms||!ms.length)return '';
+    let h='<table class="segt"><tr><th>t, s</th><th>'+tr('seg_mode')+'</th>'+SEG_KEYS.map(k=>'<th>'+k+'</th>').join('')+'</tr>';
+    ms.forEach((m,i)=>{
+      const p=m.p||{};
+      // esc(): marks also come from the server (a saved run) — mode/p[k] must not
+      // go into innerHTML raw (stored XSS via a forged POST of marks).
+      h+='<tr><td class="mono">'+(+m.t).toFixed(1)+'</td><td>'+(i+1)+'·'+esc(String(m.mode||'—'))+'</td>'
+        +SEG_KEYS.map(k=>'<td class="mono">'+(p[k]==null?'—':esc(String(p[k])))+'</td>').join('')+'</tr>';
+    });
+    return h+'</table>';
+  }
+  function renderSegs(){
+    const el=$('segTable'); if(el)el.innerHTML=segsHTML(marks);
+  }
+
+  /* ---------------- analytics ---------------- */
+  function fmt(s,o){ return s.replace(/\{(\w+)\}/g,(_,k)=>o[k]!=null?o[k]:'—'); }
+  function updateAnalytics(){ if(frozen)return;
+    const P=peak.pwr>0?peak.pwr:currentPwr(), Rr=peak.rpm||Math.round(rpm), Tq=peak.trq;
+    $('anPeakPwr').textContent = (P>0? crankP(P).toFixed(1):'—')+' kW';
+    $('anPeakPwrRpm').textContent = (peak.rpm? peak.rpm*GEAR : '—');  // engine rpm
+    $('anPeakTrq').textContent = (Tq>0? Math.round(crankT(Tq)):'—')+' N·m';
+    // predicted power at redline from the shape model (referred to the crankshaft)
+    const rl=(+rlim.value)/GEAR; const predRl = peak.pwr>0 ? crankP(peak.pwr*shape(rl)/shape(peak.rpm||2150)).toFixed(1) : '—';
+    $('anRedline').textContent = predRl+' kW';
+    // rules
+    const recs=[]; const tL=+tlim.value, rL=+rlim.value;
+    if(temp>tL){recs.push(['crit',tr('rec_temp_over')]);}
+    else if(temp>tL-15){recs.push(['warn',tr('rec_temp_high')]);}
+    if(rpm*GEAR>rL-600){recs.push(['warn',tr('rec_redline')]);}   // rL is engine rpm
+    if(!taraOk){recs.push(['warn',tr('rec_notare')]);}
+    if(peak.pwr>0){
+      // Peaks in rule texts are also at the CRANKSHAFT (like the prediction panel and charts).
+      recs.push(['info',fmt(tr('rec_peak'),{P:crankP(peak.pwr).toFixed(1),R:peak.rpm*GEAR})]);
+      if(peak.trq>0)recs.push(['info',fmt(tr('rec_torque'),{Tq:Math.round(crankT(peak.trq))})]);
+      recs.push(['info',tr('rec_repeat')]);
+    }
+    const ul=$('anRecs');
+    if(recs.length===0){ ul.innerHTML='<li class="info">'+tr('an_norec')+'</li>'; }
+    else{ ul.innerHTML=recs.map(r=>'<li class="'+r[0]+'">'+r[1]+'</li>').join(''); }
+  }
+  function currentPwr(){ return liveTrq()*omega/1000; }
+  async function finishRun(){
+    $('anDebrief').textContent = tr('an_debrief_saving');
+    const res=await saveRun();
+    frozen=true;
+    if(res){ const a=res.assessment||{};
+      // The chat under the analytics now belongs to this run.
+      setChatRun(res.id, (selEngine?selEngine.serial+' · ':'')+'#'+res.id);
+      showPrediction(res.prediction||computePrediction());
+      $('anRecs').innerHTML = renderRecs(a.recs) || '<li class="info">'+tr('an_norec')+'</li>';
+      $('anDebrief').textContent = res.debrief || tr('an_debrief_none');
+      // The debrief came from the model -> the badge is definitely "on" (fixes drift vs health).
+      if(res.debrief_ai!==undefined){ aiOn=!!res.debrief_ai; if(aiOn)aiReason=''; renderAiBadge(); }
+    } else { frozen=false; $('anDebrief').textContent = tr('an_debrief_err'); }
+  }
+
+  /* ---------------- sim/update loop ---------------- */
+  let last=performance.now();
+  let frameN=0;
+  let simTe=0, simThr=0;   // displayed engine torque and the simulation's effective throttle
+  function loop(now){
+    let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
+    if(observerMode){
+      // Mirror whatever the tester pushed (or clean zeros when no feed yet) — an
+      // observer must never run its own simulation over the tester's live view.
+      rpm=telemetryData.rpm||0; temp=telemetryData.temp||25; omega=rpm*2*Math.PI/60;
+    } else if(telemetryData.rpm>0 && !simulateMode){
+      rpm=telemetryData.rpm; temp=telemetryData.temp||25; omega=rpm*2*Math.PI/60;
+    } else {
+      simulateMode=true;
+      const rpmLimit=+rlim.value,tLimit=+tlim.value;   // rpmLimit is ENGINE rpm
+      // In Sweep the throttle is WOT (wide open), as on a real power run:
+      // the brake sets the rpm ramp and the engine pulls at full throttle across the range.
+      const throttle=(running&&mode==='sweep')?1:(running?(+thr.value/100):0);
+      simThr=throttle;
+      // SOFT cut: torque fades over the last 300 rpm before the engine redline
+      // (and 100 shaft rpm before the ⌀450 flywheel limit of 3000). A hard on/off caused "ringing":
+      // the engine bounced off the redline at high frequency — a solid fill on the chart.
+      const revEng=Math.max(0,Math.min(1,(rpmLimit-rpm*GEAR)/300));
+      const revShaft=Math.max(0,Math.min(1,(3000-rpm)/100));
+      const revcut=Math.min(revEng,revShaft);
+      const Te=throttle*revcut*peakTrqFor()*shape(rpm);
+      simTe=Te;   // displayed torque = ENGINE output (retarder reaction = engine torque in steady state)
+      let cmd=0;
+      // Conditional integration (anti-windup): integrate ONLY near the target (|e|<250 shaft
+      // rpm). Far from the target the integral does not build up — otherwise overshoot and chatter.
+      if(mode==='manual'){cmd=+brk.value/100;}
+      else if(mode==='rpm'){const e=rpm-(+trpm.value)/GEAR;if(Math.abs(e)<250)ctrlI=Math.max(-1,Math.min(1,ctrlI+e*dt*0.0015));cmd=0.0009*e+ctrlI;}
+      else if(mode==='trq'){const Tbn=crankT(brakeEff*TbMax(rpm));const e=(+ttrq.value)-Tbn;if(Math.abs(e)<9)ctrlI=Math.max(-1,Math.min(1,ctrlI+e*dt*0.019));cmd=0.019*e+ctrlI;}
+      else if(mode==='sweep'){ if(running){ if(!sweeping){sweepTarget=(+sstart.value)/GEAR;sweeping=true;} sweepTarget=Math.min((+send.value)/GEAR,sweepTarget+((+srate.value)/GEAR)*dt);} const e=rpm-sweepTarget;if(Math.abs(e)<250)ctrlI=Math.max(-1,Math.min(1,ctrlI+e*dt*0.0015));cmd=0.0009*e+ctrlI; }
+      if(temp>tLimit){overtemp=true;cmd*=Math.max(0,1-(temp-tLimit)/25);}else overtemp=false;
+      // Brake command smoothing (the actuator cannot step instantly) — removes residual
+      // chatter from frame/PID jitter; time constant ~0.08 s, barely affects response.
+      const cmdC=Math.max(0,Math.min(1,cmd));
+      brakeEff+=(cmdC-brakeEff)*Math.min(1,dt*12);
+      if(!running&&mode!=='manual')brakeEff=0;
+      // Centrifugal clutch: below engagement speed (~4000 engine rpm = 800 shaft)
+      // no load reaches the engine (the clutch slips) — as on a real kart.
+      // Plus an idle of ~3000 engine rpm (600 shaft): the engine does not drop
+      // below it — otherwise the brake could "choke" it down to an unusable ~1200 rpm.
+      const IDLE=600, CL_LO=650, CL_HI=1000;
+      const clutch=Math.max(0,Math.min(1,(rpm-CL_LO)/(CL_HI-CL_LO)));   // smooth engagement
+      const Tb=brakeEff*TbMax(rpm)*clutch;
+      // Friction: viscous (0.02·ω) + dry (Coulomb) when the engine is NOT pulling (throttle
+      // closed, Te≈0). Without dry friction the coast-down is a pure exponential (τ=I/0.02=50 s):
+      // the flywheel decays asymptotically and "hangs" at ~12 engine rpm, never reaching
+      // zero. Dry friction brings the coast-down to zero in finite time (when running under
+      // throttle, Te>0, friction is viscous only; the regime is unchanged).
+      const drag = 0.02*omega + (Te<=0.01 ? 6 : 0);
+      const dom=(Te-Tb-drag)/I; omega=Math.max(0,omega+dom*dt); rpm=omega*60/(2*Math.PI);
+      if(running && rpm<IDLE){ rpm=IDLE; omega=rpm*2*Math.PI/60; }
+      const P=Tb*omega; temp+=(P*0.000085-0.03*(temp-AMB))*dt; if(temp<AMB)temp=AMB;
+    }
+    const Tb=liveTrq(), Pw=Tb*omega/1000;
+    if(running){ curT+=dt; series.push({t:curT,pwr:Pw,trq:Tb,rpm:rpm,temp:temp}); while(series.length>SERIES_MAX)series.shift(); }
+    if(running){
+      // Record the peak only when the engine is REALLY pulling (throttle open): otherwise a
+      // manual brake jerk with the throttle closed would write a non-physical "peak" into the run.
+      // simThr is the EFFECTIVE throttle (in Sweep = WOT=1 while the slider is 0), so
+      // sweep runs also catch the peak correctly (the old thr.value condition missed them).
+      if(simThr>0.1){
+        if(Pw>peak.pwr){peak.pwr=Pw;peak.rpm=Math.round(rpm);}
+        if(Tb>peak.trq)peak.trq=Tb;
+      }
+      if(temp>peak.temp)peak.temp=temp;
+    }
+    // UI
+    $('rRpm').textContent=Math.round(rpm*GEAR);   // main readout is ENGINE rpm
+    $('rRpmEng').textContent=('shaft '+Math.round(rpm)+' rpm');
+    $('rTrq').textContent=Math.round(Tb);
+    $('rPwr').textContent=Pw.toFixed(1);
+    $('rHp').textContent=(Pw*1.341).toFixed(1)+' hp';
+    $('rTmp').textContent=Math.round(temp);
+    $('rBrk').textContent=Math.round(brakeEff*100)+'%';
+    $('rThr').textContent=Math.round(simThr*100)+'%';   // effective throttle (WOT in Sweep)
+    $('fBrk').style.width=(brakeEff*100)+'%';
+    $('fThr').style.width=(simThr*100)+'%';
+    $('roTmp').classList.toggle('warn',temp>+tlim.value-15);
+    $('rTmpSub').textContent= temp>+tlim.value?tr('temp_over'): temp>+tlim.value-15?tr('temp_high'):tr('temp_norm');
+    $('overtemp').classList.toggle('show',overtemp);
+    draw();  // live strip — every frame (smooth)
+    // Heavy work (rebuilding the crank-chart bins + redrawing the analytics DOM)
+    // at ~12 Hz instead of 60 fps: removes jank on long runs (series up to 20k).
+    if((frameN++ % 5)===0){ updateAnalytics(); drawCrank(); }
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- engines + runs (API) ---------------- */
+  const API='/api';
+  let engines=[], selEngine=null, pendingDel=null;
+  function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2300);}
+  async function api(path,opts){opts=opts||{};const h=Object.assign({},opts.headers||{});if(AUTH.token)h['X-Rotax-Token']=AUTH.token;const r=await fetch(API+path,Object.assign({},opts,{headers:h}));if(!r.ok)throw new Error('api '+r.status);const tx=await r.text();return tx?JSON.parse(tx):null;}
+  function engLabel(){$('engSel').textContent=selEngine?selEngine.serial:'—';}
+  async function loadEngines(){
+    try{engines=await api('/engines');}catch(e){engines=[];}
+    if(selEngine)selEngine=engines.find(e=>e.id===selEngine.id)||null;
+    if(!selEngine&&engines.length){const sv=localStorage.getItem('rotax_eng');selEngine=engines.find(e=>e.id==sv)||engines[0];}
+    engLabel();renderEngineMenu();
+  }
+  function renderEngineMenu(){
+    const L=$('engList');if(!L)return;
+    if(!engines.length){L.innerHTML='<div class="engempty">'+tr('eng_none')+'</div>';return;}
+    L.innerHTML=engines.map(e=>'<div class="engitem'+(selEngine&&e.id===selEngine.id?' sel':'')+'" data-id="'+e.id+'"><div class="info"><div class="s">'+e.serial+'</div><div class="t">'+e.type+' · '+e.created_at.slice(0,10)+'</div></div><button class="del" title="Delete" data-del="'+e.id+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button></div>').join('');
+    L.querySelectorAll('.engitem').forEach(it=>it.onclick=ev=>{if(ev.target.dataset.del)return;selEngine=engines.find(e=>e.id==it.dataset.id);localStorage.setItem('rotax_eng',selEngine.id);engLabel();renderEngineMenu();$('engMenu').classList.remove('open');});
+    L.querySelectorAll('.del').forEach(b=>b.onclick=ev=>{ev.stopPropagation();pendingDel=b.dataset.del;var e=engines.find(x=>x.id==pendingDel);$('delEngName').textContent=e?(e.serial+' · '+e.type):'';$('delEngModal').classList.add('open');});
+  }
+  $('btnEngine').onclick=e=>{e.stopPropagation();$('engMenu').classList.toggle('open');};
+  document.addEventListener('click',e=>{if(!e.target.closest('.engwrap'))$('engMenu').classList.remove('open');});
+  $('engAddBtn').onclick=()=>{$('engMenu').classList.remove('open');$('engSerial').value='';$('engModal').classList.add('open');};
+  $('delEngCancel').onclick=()=>{pendingDel=null;$('delEngModal').classList.remove('open');};
+  $('delEngOk').onclick=async()=>{const id=pendingDel;pendingDel=null;$('delEngModal').classList.remove('open');if(!id)return;try{await api('/engines/'+id,{method:'DELETE'});}catch(e){}if(selEngine&&selEngine.id==id){selEngine=null;localStorage.removeItem('rotax_eng');}await loadEngines();};
+  $('engConfirm').onclick=async()=>{const serial=$('engSerial').value.trim(),type=$('engType').value;
+    if(!serial){toast(tr('eng_need_serial'));return;}
+    try{const e=await api('/engines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({serial,type})});
+      selEngine=e;localStorage.setItem('rotax_eng',e.id);$('engModal').classList.remove('open');await loadEngines();toast(tr('eng_added'));}catch(err){toast('Error');}};
+
+  async function saveRun(){
+    if(!selEngine){toast(tr('need_engine'));return null;}
+    if(peak.pwr<=0)return null;
+    // Decimate the WHOLE run to ~600 points (it used to be series.slice(-500) — only the last
+    // ~8 s of a long run, hence the "flat" saved chart). Plus rpm for the rpm axis.
+    const st=Math.max(1,Math.ceil(series.length/600));
+    const chart=series.filter((_,i)=>i%st===0||i===series.length-1)
+      .map(s2=>({t:+s2.t.toFixed(2),pwr:+s2.pwr.toFixed(2),trq:+s2.trq.toFixed(1),rpm:Math.round(s2.rpm*GEAR),temp:+(s2.temp||0).toFixed(0)}));
+    const prediction=computePrediction();
+    // Canonical test: attach class + per-phase (segment) metrics so comparisons and
+    // rules can look at each regime, not just the peak. Crank-side (fixed η) values.
+    let canon=null;
+    if(runCanon&&runCanon.segs){
+      canon={cls:runCanon.cls,label:runCanon.label,tpl:runCanon.tpl||'full',segs:runCanon.segs,segMetrics:segmentMetrics(series,runCanon.segs)};
+    }
+    try{const res=await api('/engines/'+selEngine.id+'/runs',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chart,marks,peak:{pwr:peak.pwr,rpm:peak.rpm,trq:peak.trq,temp:peak.temp},prediction,lang,canon})});toast(tr('run_saved'));return res;}
+    catch(e){toast('Error saving run');return null;}
+  }
+
+  const RULE={
+    en:{peak_low:"Peak at low engine RPM.",peak_high:"Peak at high engine RPM.",peak_ok:"Peak in the usable band — carburetion looks matched.",hot:"Retarder ran hot.",strong:"Strong peak power.",weak:"Power is down.",rec_lean_gear:"Leaner main jet or a taller gear; check ignition advance.",rec_sprocket:"Smaller rear sprocket to broaden the usable band; check exhaust length.",rec_cooling:"Improve retarder cooling; shorten pulls.",rec_baseline:"Log as a baseline; keep the setup.",rec_check_all:"Check air filter, jetting, ignition timing, exhaust leaks, compression.",rec_lowend:"Weak low-end torque — check fuelling and exhaust tuning.",rec_topend:"Weak top-end power — check jetting, ignition timing and exhaust length.",rec_healthy:"Setup looks healthy — verify tare and repeat for repeatability."},
+  };
+  function rules(codes){if(!codes||!codes.length)return '';return codes.map(c=>RULE.en[c]||c).join(' ');}
+  const rcv=$('runChart'), rcx=rcv.getContext('2d');
+  function scoreCls(v){return v>=70?'g':v>=45?'m':'b';}
+  function fmtDur(s){s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+  $('bTests').onclick=async()=>{
+    if(!selEngine){toast(tr('need_engine'));return;}
+    $('runChart').style.display='none'; if($('runSegTable'))$('runSegTable').innerHTML='';
+    try{const d=await api('/engines/'+selEngine.id+'/runs');
+      $('testsMeta').innerHTML=tr('eng_serial')+': <b>'+d.engine.serial+'</b> · '+d.engine.type+' · '+tr('eng_added_on')+' '+d.engine.created_at.slice(0,10);
+      const b=$('testsBody'),n=d.runs.length;
+      if(!n)b.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--dim);padding:18px">'+tr('no_runs')+'</td></tr>';
+      else b.innerHTML=d.runs.map((r,i)=>{const a=r.assessment||{};return '<tr><td>'+(n-i)+'</td><td class="mono">'+r.ts.replace('T',' ').replace('Z','')+(r.prediction&&r.prediction.dur?' · '+fmtDur(r.prediction.dur):'')+'</td><td class="mono">'+crankP(r.peak_pwr||0).toFixed(1)+' kW · '+Math.round(crankT(r.peak_trq||0))+' N·m</td><td><span class="score '+scoreCls(r.score)+'" title="'+tr('score_hint')+'">'+r.score+'<small style="opacity:.55;font-weight:400">/100</small></span></td><td>'+(rules(a.notes)||a.note||'—')+'</td><td>'+(rules(a.recs)||'—')+'</td><td><button class="chbtn" data-run="'+r.id+'">'+tr('col_chart')+'</button></td></tr>';}).join('');
+      b.querySelectorAll('.chbtn').forEach(btn=>btn.onclick=()=>showRunChart(btn.dataset.run));
+      $('testsModal').classList.add('open');
+    }catch(e){toast('Error loading tests');}
+  };
+  async function showRunChart(id){try{const r=await api('/runs/'+id);const ms=r.marks||[];drawRunChart(r.chart||[],ms);
+    const st=$('runSegTable'); if(st)st.innerHTML=segsHTML(ms);
+    $('runChart').style.display='block';$('runChart').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){}}
+  function drawRunChart(data,rmarks){
+    const W=rcv.width,H=rcv.height,L=44,R=44,Tp=10,B=22;rcx.clearRect(0,0,W,H);if(!data.length)return;
+    const tmax=Math.max(1,...data.map(d=>d.t));
+    // Values are referred to the CRANKSHAFT (like the table and the main chart): kW ÷ η, N·m ÷ (i·η).
+    const PMc=45, TMc=40;
+    const x=t=>L+(t/tmax)*(W-L-R),yP=p=>H-B-(Math.max(0,Math.min(p,PMc))/PMc)*(H-Tp-B),yT=t=>H-B-(Math.max(0,Math.min(t,TMc))/TMc)*(H-Tp-B);
+    rcx.strokeStyle='#1b2733';rcx.font='10px monospace';for(let i=0;i<=4;i++){const p=PMc*i/4;rcx.beginPath();rcx.moveTo(L,yP(p));rcx.lineTo(W-R,yP(p));rcx.stroke();rcx.fillStyle='#2f6f70';rcx.fillText(p.toFixed(0),4,yP(p)+3);rcx.fillStyle='#8a6a35';rcx.fillText((TMc*i/4).toFixed(0),W-R+5,yT(TMc*i/4)+3);}
+    rcx.fillStyle='#36c2c2';rcx.fillText('kW',6,Tp+20);rcx.fillStyle='#ffb347';rcx.fillText('N·m',W-R+4,Tp+20);
+    rcx.lineWidth=2;rcx.strokeStyle='#36c2c2';rcx.beginPath();data.forEach((d,i)=>{const X=x(d.t),Y=yP(crankP(d.pwr));i?rcx.lineTo(X,Y):rcx.moveTo(X,Y);});rcx.stroke();
+    rcx.strokeStyle='#ffb347';rcx.beginPath();data.forEach((d,i)=>{const X=x(d.t),Y=yT(crankT(d.trq));i?rcx.lineTo(X,Y):rcx.moveTo(X,Y);});rcx.stroke();
+    // Mode-change marks — as on the live chart; the number links a mark to its table row.
+    (rmarks||[]).forEach((m,i)=>{
+      const t=+m.t; if(!(t>=0)||t>tmax)return;
+      const X=x(t);
+      rcx.strokeStyle='rgba(200,215,230,.45)';rcx.setLineDash([2,3]);rcx.lineWidth=1;
+      rcx.beginPath();rcx.moveTo(X,Tp);rcx.lineTo(X,H-B);rcx.stroke();rcx.setLineDash([]);
+      rcx.fillStyle='#c8d7e6';rcx.beginPath();rcx.moveTo(X,H-B);rcx.lineTo(X-4,H-B+6);rcx.lineTo(X+4,H-B+6);rcx.closePath();rcx.fill();
+      rcx.font='9px monospace';rcx.fillText(String(i+1),X+5,Tp+9);rcx.font='10px monospace';
+    });
+    rcx.lineWidth=2;
+    rcx.fillStyle='#7e93a6';rcx.fillText(tr('xtime'),(L+W-R)/2-16,H-4);
+  }
+
+  /* ---------------- auth (roles + single-tester lock) ---------------- */
+  const AUTH={token:sessionStorage.getItem('rotax_tok')||null, role:sessionStorage.getItem('rotax_role')||null, user:sessionStorage.getItem('rotax_user')||null};
+  let loginRole='tester', hbTimer=null, pushTimer=null, livePollTimer=null, liveWasBusy=false;
+  function setReadOnly(ro){ const el=$('controlsCard'); if(el)el.classList.toggle('readonly',ro); const es=$('estop'); if(es)es.style.display=ro?'none':''; }
+  // During a canonical test / repeat the setpoints are driven by the profile — the operator
+  // must NOT touch mode or sliders (that would corrupt a fixed, comparable test). Start/Stop,
+  // Reset and E-STOP stay live so the run can always be ended.
+  function setTestLock(on){
+    document.querySelectorAll('#modeSeg button').forEach(b=>b.disabled=on);
+    [thr,brk,trpm,ttrq,srate,sstart,send,tlim,rlim].forEach(el=>{ if(el)el.disabled=on; });
+    const cc=$('controlsCard'); if(cc)cc.classList.toggle('testlock',on);
+  }
+  function showWho(){ const w=$('whoami'); if(!AUTH.role){w.style.display='none';return;} w.textContent=(AUTH.role==='tester'?'Tester':'Observer')+' · '+(AUTH.user||'')+'  ✕'; w.style.display=''; }
+  function startHeartbeat(){ clearInterval(hbTimer); hbTimer=setInterval(async ()=>{ if(!AUTH.token)return; try{ const r=await fetch('/api/session/ping',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:AUTH.token})}); const d=await r.json().catch(()=>({})); if(!d.ok){ /* Lost the single-tester lock (timed out, or another tester took over) — drop to observer and TELL the user with a persistent modal (no fleeting toast + reload that flew by unread). */ clearInterval(hbTimer); AUTH.token=null; AUTH.role='observer'; sessionStorage.setItem('rotax_role','observer'); sessionStorage.removeItem('rotax_tok'); setReadOnly(true); showWho(); $('busyObsMsg').textContent=tr('tester_lost'); $('busyObsModal')._openedAt=Date.now(); $('busyObsModal').classList.add('open'); observerMode=true; clearInterval(pushTimer); startLivePoll(); } }catch(e){} },20000); }
+  // Tester publishes its live stand state ~1/s so observers can watch it.
+  function pushLive(){ if(AUTH.role!=='tester'||!AUTH.token)return; const trq=liveTrq(); fetch('/api/stand/live',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:AUTH.token,tel:{rpm:rpm,temp:temp,pwr:trq*omega/1000,trq:trq,thr:simThr,brk:brakeEff,running:running,mode:mode}})}).catch(()=>{}); }
+  function startPushLive(){ clearInterval(pushTimer); pushTimer=setInterval(pushLive,1000); }
+  // Observer polls the tester's live state (feeds telemetryData, so the same readouts
+  // and chart render it) and, on a busy->free transition, offers to take over.
+  async function pollLive(){ try{ const r=await fetch('/api/stand/live'); const d=await r.json().catch(()=>({})); if(!d)return;
+    if(d.tel && d.age!=null && d.age<6){ const t=d.tel; telemetryData={rpm:+t.rpm||0,temp:+t.temp||25,pwr:+t.pwr||0,trq:+t.trq||0}; simThr=+t.thr||0; brakeEff=+t.brk||0; running=!!t.running; if(t.mode)mode=t.mode; simulateMode=false; }
+    else { telemetryData={rpm:0,temp:25,pwr:0,trq:0}; running=false; simulateMode=false; }
+    if(d.busy===true){ liveWasBusy=true; } else if(d.busy===false && liveWasBusy){ liveWasBusy=false; $('standFreeModal')._openedAt=Date.now(); $('standFreeModal').classList.add('open'); } }catch(e){} }
+  function startLivePoll(){ clearInterval(livePollTimer); pollLive(); livePollTimer=setInterval(pollLive,1000); }
+  function authed(role,token,user){ AUTH.role=role;AUTH.token=token;AUTH.user=user||AUTH.user; sessionStorage.setItem('rotax_role',role); if(token)sessionStorage.setItem('rotax_tok',token); if(AUTH.user)sessionStorage.setItem('rotax_user',AUTH.user);
+    $('loginOv').classList.add('hidden'); setReadOnly(role==='observer'); showWho();
+    observerMode=(role==='observer');
+    if(role==='tester'){ startHeartbeat(); startPushLive(); } else if(role==='observer'){ startLivePoll(); } }
+  async function apiLogin(body){ try{ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}); const d=await r.json().catch(()=>({})); return {status:r.status,d}; }catch(e){ return {status:0,d:{}}; } }
+  document.querySelectorAll('.rolebtn').forEach(b=>b.onclick=()=>{loginRole=b.dataset.role;document.querySelectorAll('.rolebtn').forEach(x=>x.classList.toggle('on',x===b));$('loginUser').value=loginRole==='observer'?'viewer':'';$('loginErr').textContent='';});
+  $('loginBtn').onclick=async()=>{
+    const user=$('loginUser').value.trim(), pass=$('loginPass').value, err=$('loginErr');
+    err.textContent='Signing in…'; err.style.color='var(--dim)';
+    const {status,d}=await apiLogin({role:loginRole,user,pass});
+    if(status===200&&d.ok){ authed(d.role,d.token,d.user); }
+    else if(status===409){ err.style.color='var(--red)'; err.textContent=fmt(tr('busy_409'),{by:d.by||'?'}); }
+    else { err.style.color='var(--red)'; err.textContent='Wrong username or password.'; }
+  };
+  $('whoami').onclick=async()=>{ if(AUTH.role==='tester'&&AUTH.token){try{await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:AUTH.token})});}catch(e){}} sessionStorage.clear(); location.reload(); };
+  window.addEventListener('beforeunload',()=>{ if(AUTH.role==='tester'&&AUTH.token)navigator.sendBeacon('/api/logout',new Blob([JSON.stringify({token:AUTH.token})],{type:'application/json'})); });
+  function showDenied(){ $('deniedModal').classList.add('open'); }
+  function obsAllowed(t){
+    if(!t||!t.closest)return true;
+    const c=s=>t.closest(s);
+    // Always-available chrome.
+    if(c('#loginOv'))return true;
+    if(['btnInfo','whoami'].includes(t.id)||c('#btnInfo')||c('#whoami'))return true;
+    if(c('.close'))return true;                                                 // any modal's × close
+    if(c('#busyObsModal')||c('#standFreeModal')||c('#deniedModal'))return true; // notification modals (message / Reload)
+    // Read-only for observers: browse engines and VIEW/DOWNLOAD saved test runs.
+    // (Add/delete engines, delete runs, rules editor, the AI chat and every stand
+    // control stay blocked — they are not matched here.)
+    if(c('#bTests')||c('#btnEngine'))return true;                              // open "engine tests" / engine dropdown
+    if(c('.engitem')&&!(t.dataset&&t.dataset.del)&&!c('.del'))return true;      // select an engine to view (not its trash)
+    if(c('[data-chart]')||c('[data-ai]')||c('[data-pdf]')||c('.chbtn'))return true; // view a run's chart / analytics / PDF
+    if(c('#runAnalyticsModal')||c('#pdfModal'))return true;                     // view analytics + save/export PDF
+    return false;
+  }
+  ['pointerdown','click','keydown'].forEach(ev=>document.addEventListener(ev,e=>{
+    // Only an authenticated TESTER may operate. Everyone else — observer, or an
+    // un-authenticated "limbo" role (e.g. a 2nd tester who got 409 tester_busy and
+    // never became observer) — is blocked from the controls. This is what enforces
+    // the single-tester rule on the client (the stand runs in the browser here).
+    if(AUTH.role==='tester')return;
+    const t=e.target; if(obsAllowed(t))return;
+    const ctrl=t.closest&&t.closest('button,input,select,textarea,.engitem,#connPill,.seg button,.rolebtn');
+    if(!ctrl)return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(ev==='click')showDenied();
+  },true));
+  async function initAuth(){
+    // Keep a still-valid TESTER session (it holds the lock) — verify by ping.
+    if(AUTH.role==='tester' && AUTH.token){
+      const r=await fetch('/api/session/ping',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:AUTH.token})}).catch(()=>null);
+      const d=r?await r.json().catch(()=>({})):{}; if(d.ok){ authed('tester',AUTH.token,AUTH.user); return; }
+    }
+    // Fresh, or a cached OBSERVER: re-attempt auto-login so an observer takes over the
+    // moment the stand frees. A stale observer role must NOT lock us out of tester
+    // (hard-refresh keeps sessionStorage, which is why both devices got stuck observing).
+    const hadObs=AUTH.role==='observer'&&AUTH.token, obsTok=AUTH.token, obsUser=AUTH.user;
+    const {status,d}=await apiLogin({});
+    if(status===200&&d.ok){ authed(d.role,d.token,d.user);
+      // Whitelisted device that dropped to observer because the stand is busy —
+      // tell the user why, and how to take over once it frees up.
+      if(d.role==='observer' && d.by){ $('busyObsMsg').innerHTML=fmt(tr('busyobs_msg'),{by:'<b>'+esc(d.by)+'</b>'}); $('busyObsModal')._openedAt=Date.now(); $('busyObsModal').classList.add('open'); } }
+    else if(hadObs){ authed('observer',obsTok,obsUser); }   // not whitelisted -> keep observing
+    else { if(d&&d.ip)$('loginIp').innerHTML='Your IP: <b>'+d.ip+'</b>';
+      if(status===409){ const ob=document.querySelector('.rolebtn[data-role=\"observer\"]'); if(ob)ob.click(); $('loginErr').style.color='var(--red)'; $('loginErr').textContent=fmt(tr('busy_409'),{by:d.by||'?'}); } }
+  }
+
+  /* ---------------- init ---------------- */
+  applyLang();
+  loadEngines();
+  initAuth();
+  setMode('manual');
+  setState('st_active','var(--teal)');
+  connectMQTT();
+  setTimeout(()=>{ if(!mqttClient||!mqttClient.isConnected()){ simulateMode=true; $('connDot').style.background='var(--grn)'; $('connDot').style.boxShadow='0 0 8px var(--grn)'; setConnTxt('conn_stand_sim'); } },2000);
+  requestAnimationFrame(loop);
+
+  /* ============ dashboard rework (analytics/tests/PDF/rules/chat) ============ */
+  let rulesCache=[], editingRuleId=null, pdfDoc=null, pdfName="report.pdf", pendingDelRuns=[], lastRunId=null;
+  function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+  function recText(t){ if(!t) return ''; if(typeof t!=='string') t=t.text||''; if(RULE.en[t]!=null) return RULE.en[t]; return t; }
+  function sevCls(s){ return s==='crit'?'crit':(s==='warn'?'warn':'info'); }
+  function renderRecs(recs){
+    if(!recs||!recs.length) return '';
+    return recs.map(r=>{
+      if(typeof r==='string') return '<li class="info">'+esc(recText(r))+'</li>';
+      return '<li class="'+sevCls(r.severity)+'">'+esc(recText(r.text||r))+'</li>';
+    }).join('');
+  }
+  function computePrediction(){
+    const rlEng=+rlim.value, rl=rlEng/GEAR;
+    const predRl = (peak.pwr>0 && peak.rpm) ? +crankP(peak.pwr*shape(rl)/shape(peak.rpm||2150)).toFixed(1) : null;
+    // The prediction is shown at the CRANKSHAFT (like the chart and factory target): kW ÷ η, N·m ÷ (i·η).
+    return {peak_pwr:+ crankP(peak.pwr||0).toFixed(1), peak_rpm:(peak.rpm||0)*GEAR, peak_trq:+ crankT(peak.trq||0).toFixed(1), pwr_at_redline:predRl, redline:rlEng, dur:Math.round(curT)};
+  }
+  function showPrediction(pr){
+    if(!pr) return;
+    $('anPeakPwr').textContent = (pr.peak_pwr>0? (+pr.peak_pwr).toFixed(1):'—')+' kW';
+    $('anPeakPwrRpm').textContent = pr.peak_rpm||'—';
+    $('anPeakTrq').textContent = (pr.peak_trq>0? Math.round(pr.peak_trq):'—')+' N·m';
+    $('anRedline').textContent = (pr.pwr_at_redline!=null? pr.pwr_at_redline:'—')+' kW';
+  }
+  function predHtml(pr){
+    pr=pr||{};
+    return '<div class="kv2"><span>'+tr('an_peakpwr')+'</span><b class="mono">'+((pr.peak_pwr>0?(+pr.peak_pwr).toFixed(1):'—'))+' kW</b></div>'
+      +'<div class="kv2"><span>'+tr('an_peakpwr_rpm')+'</span><b class="mono">'+(pr.peak_rpm||'—')+'</b></div>'
+      +'<div class="kv2"><span>'+tr('an_peaktrq')+'</span><b class="mono">'+((pr.peak_trq>0?Math.round(pr.peak_trq):'—'))+' N·m</b></div>'
+      +'<div class="kv2"><span>'+tr('an_atredline')+'</span><b class="mono">'+((pr.pwr_at_redline!=null?pr.pwr_at_redline:'—'))+' kW</b></div>';
+  }
+
+  /* ---- tests list (rebuilt with checkboxes + action icons) ---- */
+  async function openTests(){
+    if(!selEngine){toast(tr('need_engine'));return;}
+    $('runChart').style.display='none'; if($('runSegTable'))$('runSegTable').innerHTML='';
+    try{
+      const d=await api('/engines/'+selEngine.id+'/runs');
+      $('testsMeta').innerHTML=tr('eng_serial')+': <b>'+esc(d.engine.serial)+'</b> · '+esc(d.engine.type)+' · '+tr('eng_added_on')+' '+d.engine.created_at.slice(0,10);
+      const b=$('testsBody'),n=d.runs.length;
+      if(!n){ b.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:18px">'+tr('no_runs')+'</td></tr>'; }
+      else{
+        b.innerHTML=d.runs.map((r,i)=>'<tr>'
+          +'<td><input type="checkbox" class="rsel" data-run="'+r.id+'"></td>'
+          +'<td>'+(n-i)+'</td>'
+          +'<td class="mono">'+r.ts.replace('T',' ').replace('Z','')+(r.prediction&&r.prediction.dur?' · '+fmtDur(r.prediction.dur):'')+'</td>'
+          +'<td class="mono">'+crankP(r.peak_pwr||0).toFixed(1)+' kW · '+Math.round(crankT(r.peak_trq||0))+' N·m</td>'
+          +'<td><span class="score '+scoreCls(r.score)+'" title="'+tr('score_hint')+'">'+r.score+'<small style="opacity:.55;font-weight:400">/100</small></span></td>'
+          +'<td class="rowacts">'
+            +'<button class="iact" data-chart="'+r.id+'" title="'+tr('col_chart')+'">📈</button>'
+            +'<button class="iact" data-ai="'+r.id+'" title="'+tr('ra_title')+'" style="font-weight:700;letter-spacing:.5px">AI</button>'
+            +'<button class="iact" data-pdf="'+r.id+'" title="PDF">📄</button>'
+          +'</td></tr>').join('');
+        b.querySelectorAll('[data-chart]').forEach(x=>x.onclick=()=>showRunChart(x.dataset.chart));
+        b.querySelectorAll('[data-ai]').forEach(x=>x.onclick=()=>openRunAnalytics(x.dataset.ai));
+        b.querySelectorAll('[data-pdf]').forEach(x=>x.onclick=()=>openRunPDF(x.dataset.pdf));
+        b.querySelectorAll('.rsel').forEach(c=>c.onchange=updateSelCount);
+      }
+      $('testsAll').checked=false; updateSelCount();
+      $('testsModal').classList.add('open');
+    }catch(e){toast('Error loading tests');}
+  }
+  function updateSelCount(){ $('selCount').textContent=$('testsBody').querySelectorAll('.rsel:checked').length; }
+  $('testsAll').onclick=()=>{ $('testsBody').querySelectorAll('.rsel').forEach(c=>c.checked=$('testsAll').checked); updateSelCount(); };
+  $('delSelected').onclick=()=>{
+    const ids=[...$('testsBody').querySelectorAll('.rsel:checked')].map(c=>+c.dataset.run);
+    if(!ids.length){toast(tr('sel_none'));return;}
+    pendingDelRuns=ids; $('delRunsCount').textContent=ids.length; $('delRunsModal').classList.add('open');
+  };
+  $('delRunsOk').onclick=async()=>{
+    const ids=pendingDelRuns; pendingDelRuns=[]; $('delRunsModal').classList.remove('open');
+    if(!ids.length)return;
+    try{ await api('/runs/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})}); toast(tr('runs_deleted')); }catch(e){toast('Error');}
+    openTests();
+  };
+
+  /* ---- Trash (soft-deleted runs) ---- */
+  let pendingPurge=null;
+  async function openTrashModal(){
+    if(!selEngine){toast(tr('need_engine'));return;}
+    const b=$('trashBody'); b.innerHTML='';
+    let d; try{ d=await api('/engines/'+selEngine.id+'/trash'); }catch(e){ toast('Error'); return; }
+    const runs=d.runs||[], n=runs.length;
+    $('trashEmpty').style.display=n?'none':'';
+    b.innerHTML=runs.map((r,i)=>'<tr>'
+      +'<td>'+(n-i)+'</td>'
+      +'<td class="mono">'+esc(r.ts.replace('T',' ').replace('Z',''))+'</td>'
+      +'<td class="mono">'+crankP(r.peak_pwr||0).toFixed(1)+' kW · '+Math.round(crankT(r.peak_trq||0))+' N·m</td>'
+      +'<td><span class="score '+scoreCls(r.score)+'">'+r.score+'<small style="opacity:.55;font-weight:400">/100</small></span></td>'
+      +'<td class="rowacts" style="white-space:nowrap">'
+        +'<button class="rowbtn" data-restore="'+r.id+'">♻ '+tr('trash_restore')+'</button> '
+        +'<button class="rowbtn warn" data-purge="'+r.id+'">🗑 '+tr('trash_purge')+'</button>'
+      +'</td></tr>').join('');
+    b.querySelectorAll('[data-restore]').forEach(x=>x.onclick=()=>restoreRun(+x.dataset.restore));
+    b.querySelectorAll('[data-purge]').forEach(x=>x.onclick=()=>{ pendingPurge=+x.dataset.purge; $('purgeModal').classList.add('open'); });
+    $('trashModal').classList.add('open');
+  }
+  async function restoreRun(id){
+    try{ await api('/runs/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[id]})}); toast(tr('trash_restored')); }catch(e){toast('Error');}
+    openTrashModal(); openTests();
+  }
+  $('purgeOk').onclick=async()=>{
+    const id=pendingPurge; pendingPurge=null; $('purgeModal').classList.remove('open');
+    if(!id)return;
+    try{ await api('/runs/purge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[id]})}); toast(tr('trash_purged')); }catch(e){toast('Error');}
+    openTrashModal();
+  };
+  $('openTrash').onclick=openTrashModal;
+
+  /* ---- canonical-test per-phase (segment) table ---- */
+  function phaseLabel(ph){
+    const m={warmup:'ph_warmup',sweep:'ph_sweep',transient:'ph_transient',sustain:'ph_sustain',cooldown:'ph_cooldown'};
+    if(m[ph]) return tr(m[ph]);
+    const mm=(ph||'').match(/^(rpm|trq)(\d+)$/);
+    if(mm) return tr(mm[1]==='rpm'?'ph_rpm':'ph_trq')+' '+mm[2];
+    return ph||'';
+  }
+  function renderSegTable(segM){
+    const wrap=$('raSegWrap');
+    if(!segM||!segM.length){ if(wrap)wrap.style.display='none'; return; }
+    const head='<thead><tr><th data-i18n="seg_phase">Phase</th><th>'+tr('seg_pwr')+'</th><th>'+tr('seg_trq')+'</th><th>'+tr('seg_rpm')+'</th><th>'+tr('seg_temp')+'</th></tr></thead>';
+    const rows=segM.map(s=>'<tr><td>'+esc(phaseLabel(s.ph))+'</td>'
+      +'<td class="mono">'+(+s.pkPwr||0).toFixed(1)+' / '+(+s.avPwr||0).toFixed(1)+'</td>'
+      +'<td class="mono">'+Math.round(+s.pkTrq||0)+' / '+Math.round(+s.avTrq||0)+'</td>'
+      +'<td class="mono">'+(s.avRpm||0)+'</td>'
+      +'<td class="mono">'+(s.maxTemp||0)+'°</td></tr>').join('');
+    $('raSegTbl').innerHTML=head+'<tbody>'+rows+'</tbody>';
+    wrap.style.display='';
+  }
+  /* ---- per-run Analytics & AI modal ---- */
+  async function openRunAnalytics(id){
+    try{
+      const r=await api('/runs/'+id); const a=r.assessment||{};
+      $('raScore').innerHTML=r.score+'<small style="opacity:.55;font-weight:400">/100</small>'; $('raScore').className='score '+scoreCls(r.score); $('raScore').title=tr('score_hint');
+      $('raPred').innerHTML=predHtml(r.prediction);
+      renderSegTable(r.canon&&r.canon.segMetrics);
+      $('raRecs').innerHTML=renderRecs(a.recs) || '<li class="info">—</li>';
+      $('raDebrief').textContent=r.debrief || '—';
+      const ch=r.chat||[];
+      $('raChatWrap').style.display = ch.length ? '' : 'none';
+      $('raChat').innerHTML = ch.map(m=>'<div class="m '+(m.role==='assistant'?'assistant':'user')+'">'+esc(m.content)+'</div>').join('');
+      $('raPdf').onclick=()=>openRunPDF(id);   // the same report as the 📄 icon in the list
+      // On-demand: translate the stored debrief into English (useful for debriefs
+      // stored in another language; nothing stored is changed).
+      $('raTranslate').disabled = !(r.debrief && r.debrief.trim());
+      $('raTranslate').onclick=async()=>{
+        const cur=$('raDebrief').textContent.trim(); if(!cur||cur==='—')return;
+        const btn=$('raTranslate'), orig=$('raDebrief').textContent; btn.disabled=true; $('raDebrief').textContent=tr('ai_thinking');
+        try{ const res=await api('/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:cur,lang})}); $('raDebrief').textContent=(res&&res.text)||orig; }
+        catch(e){ $('raDebrief').textContent=orig; }
+        finally{ btn.disabled=false; }
+      };
+      $('runAnalyticsModal').classList.add('open');
+    }catch(e){toast('Error');}
+  }
+
+  /* ---- PDF report ---- */
+  // Report scales — at the CRANKSHAFT and per engine class (as in the modal), not a Rotax-sized 40/150.
+  function crankScaleP(type){ const f=factoryRef(type); return f? Math.max(5,Math.ceil(f.pwr*1.4/5)*5) : 45; }
+  function crankScaleT(type){ const f=factoryRef(type); return f? Math.max(5,Math.ceil(f.trq*1.4/5)*5) : 40; }
+  function renderChartImage(chart,marks,type){
+    if(!chart||!chart.length) return null;
+    const c=document.createElement('canvas'); c.width=1030; c.height=360; const x=c.getContext('2d');
+    x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height);
+    const ts=chart.map(s=>s.t), maxT=Math.max(...ts,1), pmax=crankScaleP(type), tmax=crankScaleT(type), L=60,R=60,Tp=20,B=44;
+    const xf=t=>L+(t/maxT)*(c.width-L-R), yp=p=>c.height-B-(Math.max(0,Math.min(p,pmax))/pmax)*(c.height-Tp-B), yt=v=>c.height-B-(Math.max(0,Math.min(v,tmax))/tmax)*(c.height-Tp-B);
+    x.strokeStyle='#e2e8f0'; x.lineWidth=1; x.font='13px sans-serif';
+    for(let i=0;i<=4;i++){ const p=pmax*i/4, v=tmax*i/4;
+      x.beginPath();x.moveTo(L,yp(p));x.lineTo(c.width-R,yp(p));x.stroke();
+      x.fillStyle='#0891b2'; x.fillText(p.toFixed(0)+' kW',6,yp(p)+4);
+      x.fillStyle='#d97706'; x.fillText(v.toFixed(0)+' N·m',c.width-R+6,yt(v)+4); }
+    // mode-change marks — the same as on the dashboard
+    (marks||[]).forEach((m,i)=>{ const t=+m.t; if(!(t>=0)||t>maxT)return; const X=xf(t);
+      x.strokeStyle='#cbd5e1'; x.setLineDash([4,4]); x.lineWidth=1;
+      x.beginPath();x.moveTo(X,Tp);x.lineTo(X,c.height-B);x.stroke(); x.setLineDash([]);
+      x.fillStyle='#64748b'; x.fillText(String(i+1),X+4,Tp+12); });
+    const dl=(fn,ymap,color)=>{x.strokeStyle=color;x.lineWidth=3;x.beginPath();chart.forEach((s,i)=>{const X=xf(s.t),Y=ymap(fn(s));i?x.lineTo(X,Y):x.moveTo(X,Y);});x.stroke();};
+    dl(s=>crankP(s.pwr),yp,'#0891b2'); dl(s=>crankT(s.trq),yt,'#d97706');
+    return c.toDataURL('image/png');
+  }
+
+  /* ---- Report text is drawn on a canvas, not with jsPDF fonts ----
+     The built-in jsPDF fonts (Helvetica/WinAnsi) cover only a limited character set: non-Latin
+     debrief or chat text would come out as garbage. Canvas uses a system font and draws any script,
+     and the finished canvas is cut into A4 pages. */
+  function wrapLines(ctx,text,maxW){
+    const out=[], fits=s=>ctx.measureText(s).width<=maxW;
+    // Split a single over-long token (URL, serial without spaces) into pieces
+    // that each fit the width — otherwise it ran past the edge and got clipped.
+    const chop=w=>{ const parts=[]; let cur=''; for(const ch of w){ if(cur&&!fits(cur+ch)){ parts.push(cur); cur=ch; } else cur+=ch; } if(cur)parts.push(cur); return parts; };
+    String(text==null?'':text).split(/\n/).forEach(par=>{
+      const words=par.split(/\s+/).filter(Boolean);
+      if(!words.length){ out.push(''); return; }
+      let line='';
+      words.forEach(word=>{
+        (fits(word)?[word]:chop(word)).forEach(piece=>{
+          const cand=line?line+' '+piece:piece;
+          if(fits(cand)) line=cand; else { if(line)out.push(line); line=piece; }
+        });
+      });
+      if(line) out.push(line);
+    });
+    return out;
+  }
+  const SEV_COLOR={crit:'#b91c1c',warn:'#b45309',info:'#334155'};
+  function buildReportSections(r){
+    // Engine and scale come FROM THE RUN (r.engine), not the current selEngine:
+    // otherwise changing/deleting the selected engine before export gave the wrong label/scale.
+    const re=r.engine||null, etype=(re&&re.type)||(selEngine&&selEngine.type)||null;
+    const s=[], eng=re?(re.serial+' · '+re.type):(selEngine?(selEngine.serial+' · '+selEngine.type):'—');
+    const dur=(r.prediction&&r.prediction.dur)?fmtDur(r.prediction.dur):null;
+    s.push({t:'title',v:tr('pdf_title')});
+    s.push({t:'meta',v:tr('col_dt')+': '+String(r.ts||'').replace('T',' ').replace('Z','')});
+    s.push({t:'meta',v:tr('engine')+': '+eng});
+    if(dur) s.push({t:'meta',v:tr('pdf_dur')+': '+dur});
+    s.push({t:'meta',v:tr('col_score')+': '+(r.score!=null?r.score:'—')+'/100'});
+    s.push({t:'rule'});
+    const img=renderChartImage(r.chart||[],r.marks||[],etype);
+    if(img) s.push({t:'img',v:img,w:515,h:180});
+    const pr=r.prediction||{};
+    s.push({t:'h',v:tr('an_predict')});
+    s.push({t:'kv',k:tr('an_peakpwr'),v:(pr.peak_pwr>0?(+pr.peak_pwr).toFixed(1):'—')+' kW'});
+    s.push({t:'kv',k:tr('an_peakpwr_rpm'),v:String(pr.peak_rpm||'—')});
+    s.push({t:'kv',k:tr('an_peaktrq'),v:(pr.peak_trq>0?Math.round(pr.peak_trq):'—')+' N·m'});
+    s.push({t:'kv',k:tr('an_atredline'),v:(pr.pwr_at_redline!=null?pr.pwr_at_redline:'—')+' kW'});
+    s.push({t:'h',v:tr('an_rules')});
+    const recs=(r.assessment&&r.assessment.recs)||[];
+    if(!recs.length) s.push({t:'p',v:'—'});
+    recs.forEach(rc=>s.push({t:'li',v:recText(rc.text||rc),c:SEV_COLOR[sevCls(rc.severity)]||SEV_COLOR.info}));
+    s.push({t:'h',v:tr('an_debrief')});
+    s.push({t:'p',v:r.debrief||'—'});
+    const chat=r.chat||[];
+    if(chat.length){
+      s.push({t:'h',v:tr('ra_chat')});
+      // Hard content cap in the PDF: a canvas for the whole chat (the server caps 120 messages
+      // x2000 chars = thousands of lines) could exceed the browser's canvas size limit and give
+      // an empty report. Show the first 50 and a footnote for the rest (no silent truncation).
+      const CAP=50, shown=chat.slice(0,CAP);
+      shown.forEach(m=>s.push({t:'chat',role:m.role==='assistant'?'assistant':'user',v:m.content}));
+      if(chat.length>CAP) s.push({t:'meta',v:'… +'+(chat.length-CAP)+' '+tr('dchat_more')});
+    }
+    return s;
+  }
+  // Draws the sections onto one tall canvas; returns {canvas, scale}.
+  function paintReport(sections,S){
+    S=S||2; const W=515*S;
+    const meas=document.createElement('canvas').getContext('2d');
+    const font=(sz,w)=>(w?w+' ':'')+(sz*S)+'px sans-serif';
+    const plan=[]; let H=0;
+    sections.forEach(sec=>{
+      if(sec.t==='title'){ meas.font=font(17,'bold'); const l=wrapLines(meas,sec.v,W); plan.push({sec,lines:l,lh:23*S,top:0,bot:10*S}); H+=l.length*23*S+10*S; }
+      else if(sec.t==='meta'){ meas.font=font(10.5); const l=wrapLines(meas,sec.v,W); plan.push({sec,lines:l,lh:15*S,top:0,bot:2*S}); H+=l.length*15*S+2*S; }
+      else if(sec.t==='rule'){ plan.push({sec,lines:[],lh:0,top:6*S,bot:10*S}); H+=16*S; }
+      else if(sec.t==='img'){ const h=sec.h*S; plan.push({sec,lines:[],lh:0,top:6*S,bot:12*S,imgH:h}); H+=h+18*S; }
+      else if(sec.t==='h'){ meas.font=font(13,'bold'); const l=wrapLines(meas,sec.v,W); plan.push({sec,lines:l,lh:19*S,top:12*S,bot:6*S}); H+=l.length*19*S+18*S; }
+      else if(sec.t==='kv'){ meas.font=font(10.5); plan.push({sec,lines:[sec.k],lh:16*S,top:0,bot:2*S}); H+=18*S; }
+      else if(sec.t==='li'){ meas.font=font(10.5); const l=wrapLines(meas,'• '+sec.v,W-8*S); plan.push({sec,lines:l,lh:15*S,top:0,bot:4*S}); H+=l.length*15*S+4*S; }
+      else if(sec.t==='chat'){ meas.font=font(10); const l=wrapLines(meas,sec.v,W-24*S); plan.push({sec,lines:l,lh:14*S,top:2*S,bot:8*S,chat:1}); H+=l.length*14*S+22*S; }
+      else { meas.font=font(10.5); const l=wrapLines(meas,sec.v,W); plan.push({sec,lines:l,lh:15*S,top:0,bot:6*S}); H+=l.length*15*S+6*S; }
+    });
+    const c=document.createElement('canvas'); c.width=W; c.height=Math.max(1,Math.ceil(H)); const x=c.getContext('2d');
+    x.fillStyle='#ffffff'; x.fillRect(0,0,c.width,c.height); x.textBaseline='top';
+    // cuts — safe Y positions for page breaks (section and text-line boundaries),
+    // so A4 slicing never cuts a line/image in half.
+    const cuts=[]; let y=0;
+    plan.forEach(p=>{
+      const sec=p.sec; y+=p.top; cuts.push(y);
+      if(sec.t==='rule'){ x.strokeStyle='#cbd5e1'; x.lineWidth=1*S; x.beginPath(); x.moveTo(0,y); x.lineTo(W,y); x.stroke(); y+=p.bot; return; }
+      if(sec.t==='img'){ if(sec.imgEl) x.drawImage(sec.imgEl,0,y,W,p.imgH); y+=p.imgH+p.bot; return; }
+      if(sec.t==='title'){ x.font=font(17,'bold'); x.fillStyle='#0f172a'; }
+      else if(sec.t==='meta'){ x.font=font(10.5); x.fillStyle='#475569'; }
+      else if(sec.t==='h'){ x.font=font(13,'bold'); x.fillStyle='#0f172a'; }
+      else if(sec.t==='li'){ x.font=font(10.5); x.fillStyle=sec.c||'#334155'; }
+      else if(sec.t==='kv'){
+        x.font=font(10.5); x.fillStyle='#475569'; x.fillText(sec.k,0,y);
+        x.font=font(10.5,'bold'); x.fillStyle='#0f172a';
+        const tw=x.measureText(sec.v).width; x.fillText(sec.v,W-tw,y); y+=18*S; return;
+      }
+      else if(sec.t==='chat'){
+        const isA=sec.role==='assistant', bh=p.lines.length*p.lh+12*S;
+        x.fillStyle=isA?'#f1f5f9':'#e0f2fe'; x.fillRect(0,y,W,bh);
+        x.fillStyle=isA?'#0f172a':'#075985'; x.font=font(10);
+        p.lines.forEach((ln,i)=>x.fillText(ln,12*S,y+6*S+i*p.lh));
+        y+=bh+p.bot; return;   // no break inside a bubble — keep the block whole
+      }
+      else { x.font=font(10.5); x.fillStyle='#334155'; }
+      p.lines.forEach((ln,i)=>{ x.fillText(ln,(sec.t==='li'?8*S:0),y+i*p.lh); cuts.push(y+(i+1)*p.lh); });
+      y+=p.lines.length*p.lh+p.bot;
+    });
+    return {canvas:c,scale:S,cuts};
+  }
+  function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+  // Slices the tall report canvas into A4 pages — a long debrief/chat no longer runs off the edge.
+  async function buildRunPDF(r){
+    const JS=window.jspdf; if(!JS){toast('PDF lib not loaded');return null;}
+    const sections=buildReportSections(r);
+    for(const sec of sections){ if(sec.t==='img') sec.imgEl=await loadImg(sec.v); }
+    // A very long report at S=2 may exceed the browser canvas size limit
+    // (~32767 px) and yield an empty canvas. If so, drop the scale to S=1.
+    let painted=paintReport(sections,2);
+    if(painted.canvas.height>30000) painted=paintReport(sections,1);
+    const {canvas,scale,cuts}=painted;
+    const doc=new JS.jsPDF({unit:'pt',format:'a4'});
+    const M=40, pageW=595-2*M, pageH=842-2*M;
+    const sliceH=Math.floor(pageH*scale);           // maximum page height in canvas pixels
+    const breaks=[...new Set([0,...cuts,canvas.height])].sort((a,b)=>a-b);
+    const cut=document.createElement('canvas'); cut.width=canvas.width; const cx=cut.getContext('2d');
+    let start=0, first=true;
+    while(start<canvas.height){
+      const limit=start+sliceH;
+      // the lowest safe boundary within the page; if a section is taller than
+      // a whole page — hard cut (otherwise an infinite loop).
+      let end=canvas.height<=limit?canvas.height:0;
+      for(const b of breaks){ if(b>start && b<=limit && b>end) end=b; }
+      if(end<=start) end=Math.min(limit,canvas.height);
+      const h=end-start;
+      cut.height=h; cx.fillStyle='#ffffff'; cx.fillRect(0,0,cut.width,h);
+      cx.drawImage(canvas,0,start,canvas.width,h,0,0,canvas.width,h);
+      if(!first) doc.addPage(); first=false;
+      // JPEG (not PNG): text/lines on white, q0.92 looks identical, but a
+      // full-page canvas as PNG weighs tens of MB.
+      doc.addImage(cut.toDataURL('image/jpeg',0.92),'JPEG',M,M,pageW,h/scale);
+      start=end;
+    }
+    return doc;
+  }
+  async function openRunPDF(id){
+    try{
+      const r=await api('/runs/'+id); pdfDoc=await buildRunPDF(r); if(!pdfDoc)return;
+      pdfName='rotax_'+((r.engine&&r.engine.serial)||(selEngine&&selEngine.serial)||'run')+'_'+id+'.pdf';
+      $('pdfFrame').src=pdfDoc.output('bloburl');
+      $('pdfModal').classList.add('open');
+    }catch(e){toast('Error building PDF');}
+  }
+  $('pdfSave').onclick=()=>{ if(pdfDoc)pdfDoc.save(pdfName); };
+
+  /* ---- rules configuration ---- */
+  function clearRuleForm(){ editingRuleId=null; $('ruleFormTitle').textContent=tr('rule_new'); $('ruleName').value=''; $('ruleMetric').value='power'; $('ruleOp').value='lt'; $('ruleThr').value='0'; $('ruleSev').value='info'; $('ruleRank').value='5'; $('ruleRec').value=''; $('ruleAIStatus').textContent=''; }
+  function ruleItemHtml(r){
+    return '<div class="ruleitem"><div class="ri-main"><b>'+esc(r.name)+'</b> <span class="dim mono">'+esc(r.metric)+' '+esc(r.op)+' '+esc(r.threshold)+'</span>'
+      +' <span class="dim">['+esc(r.severity)+']</span>'+(r.active?'':' <span class="dim">('+tr('rule_off')+')</span>')
+      +'<div class="ri-rec">'+esc(recText(r.recommendation))+'</div></div>'
+      +'<div class="ri-acts"><button class="iact" data-edit="'+r.id+'">✎</button><button class="iact" data-delrule="'+r.id+'">🗑</button></div></div>';
+  }
+  async function loadRulesList(){
+    try{ rulesCache=await api('/rules'); }catch(e){ rulesCache=[]; }
+    $('rulesList').innerHTML = rulesCache.map(ruleItemHtml).join('') || '<div class="dim">—</div>';
+    $('rulesList').querySelectorAll('[data-edit]').forEach(x=>x.onclick=()=>editRule(+x.dataset.edit));
+    $('rulesList').querySelectorAll('[data-delrule]').forEach(x=>x.onclick=()=>delRule(+x.dataset.delrule));
+  }
+  function editRule(id){
+    const r=rulesCache.find(x=>x.id===id); if(!r)return;
+    editingRuleId=id; $('ruleFormTitle').textContent=tr('rule_edit')+' #'+id;
+    $('ruleName').value=r.name; $('ruleMetric').value=r.metric; $('ruleOp').value=r.op; $('ruleThr').value=r.threshold;
+    $('ruleSev').value=r.severity; $('ruleRank').value=r.rank; $('ruleRec').value=r.recommendation; $('ruleAIStatus').textContent='';
+    $('ruleFormTitle').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  async function delRule(id){
+    try{ await api('/rules/'+id,{method:'DELETE'}); toast(tr('rule_deleted')); if(editingRuleId===id)clearRuleForm(); await loadRulesList(); }catch(e){toast('Error');}
+  }
+  async function saveRule(){
+    const body={name:$('ruleName').value.trim(),metric:$('ruleMetric').value,op:$('ruleOp').value,
+      threshold:+$('ruleThr').value,severity:$('ruleSev').value,rank:+($('ruleRank').value||5),
+      recommendation:$('ruleRec').value.trim(),active:true};
+    if(!body.name||!body.recommendation){toast(tr('rule_need'));return;}
+    const method=editingRuleId?'PUT':'POST', path=editingRuleId?('/rules/'+editingRuleId):'/rules';
+    try{ await api(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); toast(tr('rule_saved')); clearRuleForm(); await loadRulesList(); }
+    catch(e){ toast('Error saving rule'); }
+  }
+  async function ruleAI(){
+    const draft=$('ruleRec').value.trim(), instr=$('ruleAIInstr').value.trim();
+    if(!draft&&!instr){ $('ruleAIStatus').textContent=tr('rule_ai_need'); return; }
+    $('ruleAI').disabled=true; $('ruleAIStatus').textContent=tr('ai_thinking');
+    try{
+      const res=await api('/rules/assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({draft,instruction:instr})});
+      if(res&&res.ok){ $('ruleRec').value=res.text; $('ruleAIStatus').textContent=tr('ai_done'); }
+      else { $('ruleAIStatus').textContent=tr('ai_unavail'); }
+    }catch(e){ $('ruleAIStatus').textContent=tr('ai_unavail'); }
+    $('ruleAI').disabled=false;
+  }
+  function setRulePlaceholders(){ $('ruleAIInstr').placeholder=tr('rule_ai_instr'); $('chatInput').placeholder=tr('chat_ph'); if($('dchatInput'))$('dchatInput').placeholder=tr('dchat_ph'); }
+  async function openRules(){ setRulePlaceholders(); clearRuleForm(); await loadRulesList(); $('rulesModal').classList.add('open'); }
+  $('ruleSave').onclick=saveRule; $('ruleNew').onclick=clearRuleForm; $('ruleAI').onclick=ruleAI;
+
+  /* ---- technical chat ---- */
+  // One chat controller for both windows (in "Rules" and under the analytics), so the logic
+  // for calling the scope-limited endpoint does not diverge between copies.
+  function mountChat(ids){
+    const log=$(ids.log), inp=$(ids.input), btn=$(ids.send);
+    let hist=[], busy=false;
+    function append(role,text){ const d=document.createElement('div'); d.className='chatmsg '+role; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
+    async function send(){
+      if(busy) return;                       // no race: a second request before the reply corrupted the history (popped the wrong item)
+      const msg=inp.value.trim(); if(!msg)return;
+      busy=true; inp.disabled=true; btn.disabled=true;
+      inp.value=''; append('user',msg);
+      const wait=append('assistant',tr('ai_thinking'));
+      const prev=hist.slice(-8);             // the current message goes as `message`, not as history
+      try{
+        const res=await api('/assistant/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,history:prev,lang})});
+        const reply=(res&&res.reply)||((res&&res.error==='ai_unavailable')?tr('ai_unavail'):'—');
+        wait.textContent=reply;
+        // Push BOTH turns into history only on an in-scope reply — otherwise (out of scope,
+        // AI unavailable) keep the context clean; push/pop was removed, so there is no race.
+        if(res&&res.ok&&res.reply&&!res.out_of_scope) hist.push({role:'user',content:msg},{role:'assistant',content:res.reply});
+      }catch(e){ wait.textContent=tr('ai_unavail'); }
+      finally{ busy=false; inp.disabled=false; btn.disabled=false; inp.focus(); }
+    }
+    $(ids.send).onclick=send;
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter')send(); });
+    return { send, msgs:()=>hist.slice(), clear:()=>{ hist=[]; log.innerHTML=''; } };
+  }
+  const rulesChat=mountChat({log:'chatLog',input:'chatInput',send:'chatSend'});
+  const dashChat=mountChat({log:'dchatLog',input:'dchatInput',send:'dchatSend'});
+
+  // The chat under the analytics is bound to the last saved run.
+  function setChatRun(id,label){
+    const next=id||null;
+    // Switching runs -> do not carry the previous UNSAVED conversation onto the new run
+    // (otherwise Save would send a conversation about run A to /runs/B/chat).
+    if(next!==lastRunId) dashChat.clear();
+    lastRunId=next;
+    const el=$('dchatRun');
+    el.innerHTML = lastRunId ? fmt(tr('dchat_run'),{R:'<b>'+esc(label||('#'+lastRunId))+'</b>'}) : tr('dchat_norun');
+  }
+  $('dchatSave').onclick=async()=>{
+    const msgs=dashChat.msgs();
+    if(!msgs.length){ toast(tr('dchat_empty')); return; }
+    if(!lastRunId){ toast(tr('dchat_norun')); return; }
+    try{
+      await api('/runs/'+lastRunId+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs})});
+      dashChat.clear(); toast(tr('dchat_saved'));
+    }catch(e){ toast(tr('dchat_err')); }
+  };
+  $('dchatDrop').onclick=()=>{ if(!dashChat.msgs().length){ toast(tr('dchat_empty')); return; } dashChat.clear(); toast(tr('dchat_dropped')); };
+
+  /* ---- wire the two header-area buttons ---- */
+  $('bTests').onclick=openTests;
+  $('bRules').onclick=openRules;
+
+})();
+</script>
+</body>
+</html>

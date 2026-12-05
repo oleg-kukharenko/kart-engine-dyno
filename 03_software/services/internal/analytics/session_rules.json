@@ -1,0 +1,78 @@
+{
+  "version": "session-rules-2026-07-02.1",
+  "rules": [
+    {
+      "code": "insufficient_runs",
+      "severity": "info",
+      "rank": 10,
+      "when": [{"feature": "run_count", "op": "lt", "value": 2}],
+      "title": "Not enough runs for repeatability",
+      "explanation": "This session has {run_count:.0f} run(s); record at least 2 comparable runs to assess repeatability."
+    },
+    {
+      "code": "missing_conditions",
+      "severity": "warning",
+      "rank": 15,
+      "when": [{"feature": "has_conditions", "op": "eq", "value": 0}],
+      "title": "Ambient conditions not recorded",
+      "explanation": "Session has no ambient conditions recorded; peak power cannot be atmosphere-corrected (SAE J1349) for cross-session comparison."
+    },
+    {
+      "code": "poor_repeatability",
+      "severity": "warning",
+      "rank": 20,
+      "when": [
+        {"feature": "run_count", "op": "gte", "value": 2},
+        {"feature": "power_cv_pct", "op": "gte", "value": 5}
+      ],
+      "title": "Poor power repeatability",
+      "explanation": "Peak power varies {power_cv_pct:.1f}% across {run_count:.0f} runs; check warm-up, jetting and conditions before trusting a baseline."
+    },
+    {
+      "code": "hot_air",
+      "severity": "warning",
+      "rank": 25,
+      "when": [{"feature": "air_temp_c", "op": "gte", "value": 32}],
+      "title": "High ambient temperature",
+      "explanation": "Ambient air is {air_temp_c:.0f} C; expect reduced power and larger run-to-run spread."
+    },
+    {
+      "code": "moderate_repeatability",
+      "severity": "info",
+      "rank": 30,
+      "when": [
+        {"feature": "run_count", "op": "gte", "value": 2},
+        {"feature": "power_cv_pct", "op": "gte", "value": 2},
+        {"feature": "power_cv_pct", "op": "lt", "value": 5}
+      ],
+      "title": "Moderate power repeatability",
+      "explanation": "Peak power spread is {power_cv_pct:.1f}% across {run_count:.0f} runs; acceptable but keep conditions consistent."
+    },
+    {
+      "code": "good_repeatability",
+      "severity": "info",
+      "rank": 40,
+      "when": [
+        {"feature": "run_count", "op": "gte", "value": 2},
+        {"feature": "power_cv_pct", "op": "lt", "value": 2}
+      ],
+      "title": "Good power repeatability",
+      "explanation": "Runs are consistent: peak power varies {power_cv_pct:.1f}% across {run_count:.0f} runs."
+    },
+    {
+      "code": "power_correction",
+      "severity": "info",
+      "rank": 45,
+      "when": [{"feature": "has_conditions", "op": "gte", "value": 1}],
+      "title": "Atmospheric power correction",
+      "explanation": "SAE J1349 correction factor is {correction_factor:.3f} for {air_temp_c:.0f} C / {pressure_hpa:.0f} hPa; multiply peak power by it to compare across sessions."
+    }
+  ],
+  "fallback": {
+    "code": "session_ok",
+    "severity": "info",
+    "rank": 100,
+    "title": "Session recorded",
+    "explanation": "No repeatability assessment was triggered for this session."
+  }
+}

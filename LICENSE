@@ -1,0 +1,24 @@
+kart-engine-dyno is licensed per part of the repository.
+
+Code, firmware, server, scripts and configuration
+    Apache License 2.0 (SPDX: Apache-2.0)
+    Full text: LICENSES/Apache-2.0.txt
+    Applies to: 03_software/ (source code, build and deployment files),
+    .github/, and any file whose header says SPDX-License-Identifier: Apache-2.0.
+
+Hardware design files: schematics, CAD (STEP), drawings, bill of materials
+    CERN Open Hardware Licence Version 2 - Permissive (SPDX: CERN-OHL-P-2.0)
+    Full text: LICENSES/CERN-OHL-P-2.0.txt
+    Applies to: 02_electronics/*.svg and *.png, 03_software/docs/HW_SW_emulator/*.svg
+    and *.png (schematics), 04_cad_3d/ (STEP assembly and renders),
+    01_mechanics/drawings/, 01_mechanics/BOM_and_fabrication*.
+
+Documentation and images
+    Creative Commons Attribution 4.0 International (SPDX: CC-BY-4.0)
+    Full text: LICENSES/CC-BY-4.0.txt
+    Applies to: all other documentation (*.md, *.pdf) in 01_mechanics/,
+    02_electronics/, 03_software/docs/ and the repository root, and docs/images/.
+
+Where a file carries an SPDX-License-Identifier header, the header wins.
+
+© 2026 Oleg Kukharenko. See NOTICE.

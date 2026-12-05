@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+; rpm_period.pio — hardware period capture of a frequency signal (60-2, rpm).
+;
+; Measures the full period of the input signal (rising edge -> next rising edge) in PIO
+; cycles. Counter x counts DOWN from 0xFFFFFFFF; the CPU takes (0xFFFFFFFF - x) = iteration
+; count, each iteration = 2 PIO cycles. This gives the period in hardware without edge
+; counting -> immune to edge doubling (a glitch yields an impossibly short period, which
+; the CPU discards) and to polling-window jitter.
+
+; IMPORTANT: both phases (HIGH and LOW) count exactly 2 cycles per iteration (symmetric),
+; otherwise a 50% duty cycle produces a systematic scale error (was 2 vs 3 cycles => x1.2).
+; period_cycles = 2 * (0xFFFFFFFF - x).
+.program rpm_period
+.wrap_target
+    mov x, ~ null          ; x = 0xFFFFFFFF
+    wait 0 pin 0           ; wait for low level (clean start)
+    wait 1 pin 0           ; rising edge -> period start
+high:
+    jmp pin high_cnt       ; HIGH -> count; LOW -> fall through to exit
+    jmp low                ; falling edge -> into LOW phase
+high_cnt:
+    jmp x-- high           ; x--, back to high  (HIGH iteration = 2 cycles)
+low:
+    jmp pin got            ; HIGH (rising edge) -> period measured
+    jmp x-- low            ; x--, back to low   (LOW iteration = 2 cycles)
+got:
+    mov isr, x             ; hand over the counter remainder
+    push noblock           ; new period into RX FIFO (non-blocking)
+.wrap
+
+% c-sdk {
+#include "hardware/gpio.h"
+static inline void rpm_period_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_sm_config c = rpm_period_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, pin);   // base for 'wait N pin 0'
+    sm_config_set_jmp_pin(&c, pin);   // pin for 'jmp pin'
+    pio_gpio_init(pio, pin);          // connect GPIO to PIO
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, false); // input
+    gpio_pull_down(pin);              // an unused GP1 must not "ring"
+    sm_config_set_clkdiv(&c, 1.0f);   // system clock -> max period resolution
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

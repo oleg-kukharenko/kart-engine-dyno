@@ -1,0 +1,125 @@
+name: CI
+
+# Single CI for the current (single-tree, engine-dyno) version of the project.
+# Tree: 03_software/{services(Go), intelligence(Python), firmware(C), deploy}.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go:
+    name: Go (hostd)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb-ha:pg16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: 03_software/services
+    env:
+      DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: 03_software/services/go.sum
+      - run: go build ./...
+      - run: go vet ./...
+      - name: migrations (up + reversibility)
+        run: |
+          # Pinned version for reproducible CI (was @latest — a new release could
+          # break the job non-deterministically).
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.17.1
+          MIG="$(go env GOPATH)/bin/migrate -path ../db/migrations -database $DATABASE_URL"
+          # No '|| true': a broken migration must fail CI (the DoD is a real migrate gate).
+          $MIG up
+          # Exercise the down migrations too, then re-apply — validates reversibility
+          # (ADR-0003) on the disposable CI database.
+          $MIG down -all
+          $MIG up
+      - run: go test ./...
+
+  python:
+    name: Python (intelligence)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 03_software/intelligence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . 2>/dev/null || pip install -r requirements.txt 2>/dev/null || true
+          pip install pytest ruff
+      - name: ruff
+        run: ruff check . || true
+      - name: pytest
+        run: pytest -q
+
+  firmware:
+    name: Firmware host tests (Pico core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build + run host unit tests
+        run: |
+          cd 03_software/firmware/pico-daq
+          cc -std=c11 -Wall -Iinclude -o /tmp/test_core \
+             tests/test_pico_daq_core.c src/pico_daq_core.c -lm
+          /tmp/test_core
+
+  dashboard:
+    name: Dashboard (JS syntax)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: node --check on inline dashboard scripts
+        run: |
+          cd 03_software/dashboard
+          python3 - <<'PY'
+          import re, subprocess, glob, sys
+          fails = 0
+          for f in sorted(glob.glob("*.html")):
+              html = open(f, encoding="utf-8").read()
+              # inline <script> only (skip external src=)
+              blocks = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)
+              for i, b in enumerate(blocks):
+                  if not b.strip():
+                      continue
+                  open(f"/tmp/{f}.{i}.js", "w").write(b)
+                  r = subprocess.run(["node", "--check", f"/tmp/{f}.{i}.js"],
+                                     capture_output=True, text=True)
+                  if r.returncode != 0:
+                      print(f"SYNTAX ERROR in {f} script #{i}:\n{r.stderr}")
+                      fails += 1
+          print("dashboard scripts checked; failures:", fails)
+          sys.exit(1 if fails else 0)
+          PY
+
+  compose:
+    name: Compose config
+    runs-on: ubuntu-latest
+    env:
+      # dummy values so the fail-fast ${VAR:?} placeholders resolve for validation
+      POSTGRES_PASSWORD: ci
+      GRAFANA_ADMIN_PASSWORD: ci
+      DATABASE_URL: postgres://postgres:ci@db:5432/postgres?sslmode=disable
+      INTELLIGENCE_DATABASE_URL: postgres://postgres:ci@db:5432/postgres?sslmode=disable
+      ROTAX_MQTT_PASS: ci
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f 03_software/deploy/docker-compose.yml config >/dev/null
