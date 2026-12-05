@@ -5,6 +5,8 @@ the engines of a fleet with each other and to track wear and tuning over time.
 
 **Status: Software complete and verified on a hardware-in-the-loop bench; mechanics designed, not yet built.**
 
+Write-ups: [project page and build log on Hackaday.io](https://hackaday.io/project/207576-kart-engine-dyno) · [software deep-dive on dev.to](https://dev.to/olegkukharenko/one-firmware-binary-for-the-emulator-and-the-real-machine-hil-pio-and-deterministic-scoring-for-a-20b6)
+
 ![3D assembly of the stand: engine on an adjustable carriage, chain drive to the stand shaft, flywheel, eddy-current retarder on trunnions, cooling fan](docs/images/3d_assembly.jpg)
 
 ## The key decision: relative measurement
